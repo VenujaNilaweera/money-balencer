@@ -1,0 +1,20 @@
+name: Check signing key
+on:
+  push:
+    branches: [check-signing-key]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The secret unpacks to the app's signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          test -n "$SIGNING_KEY" || { echo "::error::secret is empty"; exit 1; }
+          cd "$(mktemp -d)"
+          printf '%s' "$SIGNING_KEY" | tr -d ' \r\n' | base64 -d | tar xzf - || { echo "::error::secret does not unpack"; exit 1; }
+          pass=$(grep '^storePassword' release-key/keystore.properties | cut -d= -f2-)
+          keytool -list -v -keystore release-key/money-balancer.jks -storepass "$pass" 2>/dev/null | grep -q 'E7:11:F1:CB:6A:A9:33:3D:FC:32:06:34:5A:25:44:9E:22:57:C1:FB:25:4A:0A:54:C4:53:09:E1:02:87:5C:68' || { echo "::error::a different key"; exit 1; }
+          echo "right key"
