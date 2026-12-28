@@ -123,6 +123,10 @@ changing a library, scan a bill in the release build too. What must be kept is l
 **Categories.** On 230 notes the sorter had never seen, its first choice was right for 80%, and the right category
 was among its first four for 94%. It filled in a wrong category for 7%; otherwise it said it wasn't sure.
 
+**Bills.** On 40 made-up bill photos with shops and wording it had not been tuned on (`make_bills.py unseen`), read on
+an emulator, it got every amount, date and time right, and 37 shop names. The three misses, all one photocopy shop, led
+to a fix. Real paper bills have not been scored yet, so check the amount before saving.
+
 ## Privacy
 
 - The app has no internet permission, so it can't send anything. It is left out of phone backups too.

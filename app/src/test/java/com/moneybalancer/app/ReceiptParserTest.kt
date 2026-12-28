@@ -70,6 +70,11 @@ class ReceiptParserTest {
 
     @Test fun aZeroInAShopNameIsALetter() = assertEquals("Lanka Ioc", read("LANKA I0C\nTOTAL|500.00").shop)
 
+    @Test fun aPhotocopyShopIsAShopButCustomerCopyIsNot() {
+        assertEquals("Student Photocopy Centre", read("CUSTOMER COPY\nSTUDENT PHOTOCOPY CENTRE\nTOTAL|340.00").shop)
+        assertEquals("Student Photocopy Centre", read("STUDENT PHOT0COPY CENTRE\n245 Kandy Road, Kadawatha\nTOTAL|340.00").shop)
+    }
+
     @Test fun aLetterOInAClockTimeIsAZero() =
         assertEquals(LocalTime.of(9, 50), read("HOTEL\n2026-11-01 09:5O\nTOTAL|500.00").time)
 

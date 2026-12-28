@@ -163,7 +163,7 @@ internal fun findTime(row: String): LocalTime? {
 
 private val NOT_A_SHOP = Regex(
     "invoice|receipt|\\bbill\\b|\\btel\\b|phone|hotline|welcome|\\bdate\\b|\\btime\\b|\\bvat\\b|\\breg\\b|www|@|cashier|" +
-        "\\bno\\W*\\d|\\b(bill|inv|ref|tax|reg)\\W*no\\b|customer|copy|thank",
+        "\\bno\\W*\\d|\\b(bill|inv|ref|tax|reg)\\W*no\\b|customer|\\bcopy\\b|thank",
     IC,
 )
 
