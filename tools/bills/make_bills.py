@@ -2,12 +2,14 @@
 
     pip install pillow numpy opencv-python-headless
     python3 tools/bills/make_bills.py
+    python3 tools/bills/make_bills.py unseen   # other shops, wording and damage, to check honestly
 
 The photos and their right answers go to app/src/androidTest/assets/bills, where TextReaderTest
 reads them on a phone or emulator. The same bills come out each time.
 """
 import pathlib
 import random
+import sys
 
 import cv2
 import numpy as np
@@ -31,6 +33,26 @@ SHOPS = [
     ("NO LIMIT", "LADIES BLOUSE|SOCKS 3 PACK|T SHIRT M"),
     ("PERERA & SONS", "FISH BUN|CHOCOLATE CAKE|ICED COFFEE"),
 ]
+LABELS = ["NET TOTAL", "TOTAL", "Grand Total", "Total Amount", "BALANCE DUE", "NET AMOUNT", "Total Rs."]
+CHANGE, EXTRA, SEED = "CHANGE", [], 1000
+UNSEEN = "unseen" in sys.argv
+if UNSEEN:
+    SHOPS = [
+        ("ARPICO SUPERCENTRE", "BASMATI 5KG|TOOTHPASTE|DETERGENT 1KG|NOODLES 5PK"),
+        ("ROYAL BAKERY", "MALU PAAN|BUTTER CAKE|KIMBULA BANIS|SEENI SAMBOL BUN"),
+        ("HEALTHGUARD PHARMACY", "CETIRIZINE 10MG|COUGH SYRUP|FACE MASK 50S"),
+        ("BURGER KING", "WHOPPER MEAL|FRIES REG|COLA MED"),
+        ("CEYPETCO FILLING STATION", "LANKA PETROL 95|ENGINE OIL 1L"),
+        ("NILWALA RESTAURANT", "FRIED RICE|DEVILLED CHICKEN|LIME JUICE|HOPPERS X4"),
+        ("ODEL", "LINEN SHIRT|LEATHER BELT"),
+        ("RATHNA HARDWARE", "BULB 9W LED|EXTENSION CORD|PAINT BRUSH 2IN"),
+        ("CAFE KUMBUK", "FLAT WHITE|AVOCADO TOAST|BROWNIE"),
+        ("SOFTLOGIC GLOMARK", "CHEESE 200G|APPLES 1KG|ORANGE JUICE"),
+        ("STUDENT PHOTOCOPY CENTRE", "COPIES A4 X120|SPIRAL BINDING"),
+    ]
+    LABELS = ["Amount Payable", "BILL TOTAL", "TOTAL DUE", "Net Payable", "GRAND TOTAL (LKR)", "Total Payable", "TOTAL LKR",
+              "To Pay", "INVOICE TOTAL"]
+    CHANGE, EXTRA, SEED = "BALANCE", [("Total Savings", "85.00"), ("Loyalty Points", "1240"), ("Total Qty", "7")], 9000
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 DATES = [
     lambda y, m, d: f"{d:02}/{m:02}/{y}", lambda y, m, d: f"{y}-{m:02}-{d:02}", lambda y, m, d: f"{d:02}-{m:02}-{y % 100:02}",
@@ -72,13 +94,15 @@ def bill(r, n):
     rows.append("-" * 32)
     if discount:
         rows += [("Sub Total", money(subtotal)), ("Discount", money(discount))]
-    label = ["NET TOTAL", "TOTAL", "Grand Total", "Total Amount", "BALANCE DUE", "NET AMOUNT", "Total Rs."][n % 7]
+    label = LABELS[n % len(LABELS)]
     rows.append((label, money(total), 1.25 if n % 2 else 1))
     if n % 3 != 1:
-        rows += [("CASH", money(paid)), ("CHANGE", money(paid - total))]
+        rows += [("CASH", money(paid)), (CHANGE, money(paid - total))]
     else:
         rows += [("VISA ****4821", money(total))]
     rows += [("No of items", str(len(chosen)))]
+    if EXTRA:
+        rows.append(r.choice(EXTRA))
     if layout == 2:
         rows += [(date, time)]
     rows += ["", "Thank you, come again!", "Open daily 8.00 AM to 10.00 PM"]
@@ -139,7 +163,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     answers = []
     for n in range(40):
-        r, rng = random.Random(1000 + n), np.random.default_rng(1000 + n)
+        r, rng = random.Random(SEED + n), np.random.default_rng(SEED + n)
         rows, answer = bill(r, n)
         ink = 120 if n % 8 == 4 else 30  # some thermal paper has faded
         picture = photo(paper(rows, FONTS[n % len(FONTS)], ink), r, n, rng)
