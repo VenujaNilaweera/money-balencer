@@ -15,11 +15,14 @@ import com.moneybalancer.app.backup.writeTable
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.BudgetStatus
 import com.moneybalancer.app.logic.MonthReport
+import com.moneybalancer.app.logic.KokoShot
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.buildMonthReport
 import com.moneybalancer.app.logic.isTitle
 import com.moneybalancer.app.logic.named
 import com.moneybalancer.app.logic.parseReceipt
+import com.moneybalancer.app.logic.readKoko
+import com.moneybalancer.app.logic.showsKoko
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
@@ -69,6 +72,8 @@ sealed interface Scan {
     data object None : Scan
     data object Reading : Scan
     data class Read(val receipt: Receipt) : Scan
+    /** The picture was a screenshot of a Koko buy. */
+    data class Koko(val shot: KokoShot) : Scan
     /** The photo opened, but nothing in it looks like print. */
     data object NoText : Scan
     /** The photo couldn't be opened or the reader stopped. */
@@ -143,13 +148,19 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
     override fun photoFile(): File =
         File(getApplication<Application>().cacheDir, "bills").apply { mkdirs() }.resolve("bill.jpg")
 
-    override fun readBill(photo: Uri) {
+    override fun readBill(photo: Uri, isKoko: Boolean) {
         reading?.cancel()
         scan.value = Scan.Reading
         reading = viewModelScope.launch {
             scan.value = try {
-                val receipt = parseReceipt(readText(getApplication(), photo), LocalDate.now())
-                if (receipt.allText.isBlank()) Scan.NoText else Scan.Read(receipt.named(bookkeeper.categoryOf(receipt, dao.txns().first())))
+                val pieces = readText(getApplication(), photo)
+                val now = LocalDate.now()
+                if (isKoko || showsKoko(pieces, now)) {
+                    readKoko(pieces, now).let { if (it.isEmpty) Scan.NoText else Scan.Koko(it) }
+                } else {
+                    val receipt = parseReceipt(pieces, now)
+                    if (receipt.allText.isBlank()) Scan.NoText else Scan.Read(receipt.named(bookkeeper.categoryOf(receipt, dao.txns().first())))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

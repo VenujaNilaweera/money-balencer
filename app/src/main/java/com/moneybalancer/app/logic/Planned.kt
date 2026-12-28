@@ -70,13 +70,16 @@ fun upcoming(routines: List<Routine>, rounds: List<KokoRound>, today: LocalDate,
     return (repeats + koko).filter { it.date > today }.sortedBy { it.date }
 }
 
-/** Three equal parts a month apart; the first one takes the cents that don't divide. */
+/** Koko takes the first part at once, the others after 30 and 60 days. */
+const val KOKO_DAYS = 30L
+
+/** Three equal parts; the first one takes the cents that don't divide. */
 fun kokoRounds(shop: String, totalCents: Long, first: LocalDate, purchase: Long, category: Category): List<KokoRound> {
     val part = totalCents / 3
     return (0..2).map { i ->
         KokoRound(
             purchase = purchase, shop = shop, category = category, number = i + 1,
-            amountCents = if (i == 0) totalCents - 2 * part else part, date = first.plusMonths(i.toLong()),
+            amountCents = if (i == 0) totalCents - 2 * part else part, date = first.plusDays(i * KOKO_DAYS),
         )
     }
 }

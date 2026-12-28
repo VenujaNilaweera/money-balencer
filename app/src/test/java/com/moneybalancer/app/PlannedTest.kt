@@ -38,7 +38,7 @@ class PlannedTest {
         assertEquals(listOf(3_333_34L, 3_333_33L, 3_333_33L), rounds.map { it.amountCents })
         val due = whatIsDue(emptyList(), rounds, emptyList(), today)
         assertEquals(listOf("Softlogic, Koko 1 of 3", "Softlogic, Koko 2 of 3"), due.txns.map { it.note })
-        assertEquals(listOf(day("2027-01-28")), upcoming(emptyList(), rounds, today, day("2027-02-28")).map { it.date })
+        assertEquals(listOf(day("2027-01-27")), upcoming(emptyList(), rounds, today, day("2027-02-28")).map { it.date })
     }
 
     @Test fun `money for coming bills is kept out of the daily amount`() {

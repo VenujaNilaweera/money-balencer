@@ -1,5 +1,6 @@
 package com.moneybalancer.app.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -79,6 +80,7 @@ import com.moneybalancer.app.ui.motion.ADD_ROUTINE_KEY
 import com.moneybalancer.app.ui.motion.SCAN_KEY
 import com.moneybalancer.app.ui.motion.SETTINGS_KEY
 import com.moneybalancer.app.ui.motion.StretchingPages
+import com.moneybalancer.app.ui.motion.TilesOnlyWhen
 import com.moneybalancer.app.ui.motion.entryKey
 import com.moneybalancer.app.ui.motion.kokoKey
 import com.moneybalancer.app.ui.motion.opensFrom
@@ -95,6 +97,7 @@ import com.moneybalancer.app.ui.theme.moneyColors
 import com.moneybalancer.app.ui.voice.VoiceSheet
 import java.io.Serializable
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: Int) {
@@ -123,6 +126,7 @@ private data class Page(
 ) : Serializable
 
 private val Home = Page(Kind.TABS)
+private const val BUILD_AHEAD_MS = 600L
 
 @Composable
 fun MoneyAppUi(
@@ -134,6 +138,9 @@ fun MoneyAppUi(
     /** Opened from the reminder: go straight to a new entry. */
     addRequested: Boolean,
     onAddHandled: () -> Unit,
+    /** A picture sent here from another app: a bill, or a Koko screenshot. */
+    sharedPicture: Uri? = null,
+    onPictureHandled: () -> Unit = {},
 ) {
     val tabs = rememberPagerState { Tab.entries.size }
     val scope = rememberCoroutineScope()
@@ -147,8 +154,15 @@ fun MoneyAppUi(
     LaunchedEffect(scan) {
         when (scan) {
             is Scan.Read -> { feel(Touch.READ); if (page.kind != Kind.ENTRY) addEntry() }
+            is Scan.Koko -> { feel(Touch.READ); if (page.kind != Kind.KOKO || page.editId != null) open(Page(Kind.KOKO, ADD_KOKO_KEY)) }
             is Scan.Failed, Scan.NoText -> feel(Touch.ERROR)
             else -> Unit
+        }
+    }
+    LaunchedEffect(sharedPicture) {
+        if (sharedPicture != null) {
+            actions.readBill(sharedPicture)
+            onPictureHandled()
         }
     }
     LaunchedEffect(addRequested) {
@@ -185,7 +199,8 @@ fun MoneyAppUi(
                 val rounds = remember { state.rounds.filter { it.purchase == shown.editId }.sortedBy { it.number } }
                 KokoPage(
                     rounds, actions::suggest, onSave = { actions.saveKoko(it); close() }, onDelete = { actions.deleteKoko(it); close() },
-                    onClose = { close() },
+                    onClose = { close() }, shot = (scan as? Scan.Koko)?.shot?.takeIf { shown.editId == null },
+                    onShotUsed = actions::endScan, onScreenshot = { actions.readBill(it, isKoko = true) },
                 )
             }
             Kind.ENTRY -> {
@@ -240,11 +255,12 @@ fun MoneyAppUi(
         )
     }
     when (scan) {
-        Scan.Reading -> ReadingDialog(onCancel = actions::endScan)
+        Scan.Reading -> ReadingDialog(isKoko = page.kind == Kind.KOKO, onCancel = actions::endScan)
         is Scan.Failed, Scan.NoText -> ScanFailedDialog(
             reason = (scan as? Scan.Failed)?.reason,
-            onRetry = { actions.endScan(); open(Page(Kind.CAMERA, SCAN_KEY)) },
-            onType = { actions.endScan(); addEntry() },
+            isKoko = page.kind == Kind.KOKO,
+            onRetry = { actions.endScan(); if (page.kind != Kind.KOKO) open(Page(Kind.CAMERA, SCAN_KEY)) },
+            onType = { actions.endScan(); if (page.kind != Kind.KOKO) addEntry() },
             onDismiss = actions::endScan,
         )
         else -> Unit
@@ -265,6 +281,9 @@ private fun Tabs(
     val feel = LocalFeel.current
     val messages = remember { SnackbarHostState() }
     val backdrop = rememberBackdrop()
+    // The other tabs are built once Home stands, so the first swipe to them is as smooth as the next.
+    var buildsAhead by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(BUILD_AHEAD_MS); buildsAhead = true }
     LaunchedEffect(added) {
         if (added == null) return@LaunchedEffect
         if (added.limit != BudgetState.OK) feel(Touch.LIMIT)
@@ -280,8 +299,9 @@ private fun Tabs(
                 val onSettings = { onOpen(Page(Kind.SETTINGS, SETTINGS_KEY)) }
                 if (tab == Tab.HOME || tab == Tab.BUDGETS) MonthSwitcher(state.month, actions::showMonth, onSettings) else TabTitle(tab.label, onSettings)
             }
-            HorizontalPager(tabs, Modifier.weight(1f), key = { Tab.entries[it] }) { index ->
-                when (Tab.entries[index]) {
+            HorizontalPager(tabs, Modifier.weight(1f), beyondViewportPageCount = if (buildsAhead) Tab.entries.size - 1 else 0, key = { Tab.entries[it] }) { index ->
+                val isInFront = remember(index) { { tabs.currentPage == index } }
+                TilesOnlyWhen(isInFront) { when (Tab.entries[index]) {
                     Tab.HOME -> HomeScreen(
                         state, onOpen = ::openEntry,
                         quick = {
@@ -314,7 +334,7 @@ private fun Tabs(
                     )
                     Tab.ANALYZER -> AnalyzerScreen(state, settings.plan, settings::keepPlan, actions::usePlan, ::openEntry)
                     Tab.BUDGETS -> BudgetScreen(state, actions::setBudget)
-                }
+                } }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {

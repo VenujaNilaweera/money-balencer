@@ -25,7 +25,8 @@ interface MoneyActions {
     fun addedSeen()
 
     fun photoFile(): File
-    fun readBill(photo: Uri)
+    /** [isKoko] when the picture is known to be a Koko screenshot; otherwise it is found out. */
+    fun readBill(photo: Uri, isKoko: Boolean = false)
     fun endScan()
 
     /** A null limit removes the budget. */

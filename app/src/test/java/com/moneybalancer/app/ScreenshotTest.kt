@@ -1,10 +1,18 @@
 package com.moneybalancer.app
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,13 +26,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.moneybalancer.app.logic.KokoShot
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.buildMonthReport
 import com.moneybalancer.app.model.BankMessage
@@ -36,6 +46,7 @@ import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.ui.MoneyAppUi
+import com.moneybalancer.app.ui.components.NameBadge
 import com.moneybalancer.app.ui.lock.LockScreen
 import com.moneybalancer.app.ui.scan.CameraScreen
 import com.moneybalancer.app.ui.theme.MoneyTheme
@@ -112,7 +123,10 @@ class ScreenshotTest {
     }
 
     private fun tab(name: String) = rule.onNode(hasContentDescription(name) and isSelectable()).performClick()
-    private val list get() = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+    private val list get() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).let { all ->
+        // The tabs beside the open one are built as well.
+        all[all.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.width > 0f && it.positionInRoot.x == 0f }]
+    }
 
     private fun waitFor(text: String) = rule.waitUntil(30_000) {
         rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -181,7 +195,7 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Bus to campus").performClick()
         rule.mainClock.advanceTimeBy(80)
-        for (frame in 1..5) { rule.mainClock.advanceTimeBy(32); shoot("stretch-$frame") }
+        for (frame in 1..7) { rule.mainClock.advanceTimeBy(48); shoot("stretch-$frame") }
         rule.mainClock.advanceTimeBy(1_000)
         rule.onRoot().performTouchInput { down(Offset(centerX, height * 0.3f)) }
         for (step in 1..4) {
@@ -213,6 +227,46 @@ class ScreenshotTest {
         rule.onNodeWithText("Nolimit").performClick(); shoot("koko")
         rule.onNodeWithContentDescription("Close").performClick()
         rule.onNodeWithText("Add a Koko buy").performClick(); shoot("koko-new")
+    }
+
+    @Test fun kokoFromScreenshot() {
+        val shot = KokoShot("Harbour Clothing", 8_970_00, listOf(0L, 30L, 60L).map(today::plusDays))
+        rule.setContent { App(full(), Scan.Koko(shot)) }
+        waitFor("Read from your screenshot")
+        shoot("koko-read")
+    }
+
+    /** A page whose tile isn't on the screen comes up from the bottom edge. */
+    @Test fun slidingUp() {
+        var scan by mutableStateOf<Scan>(Scan.None)
+        rule.setContent { App(full(), scan) }
+        rule.mainClock.advanceTimeBy(1_000) // by now the hidden tabs are built too
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        scan = Scan.Koko(KokoShot("Harbour Clothing", 8_970_00, null))
+        rule.mainClock.advanceTimeBy(80)
+        for (frame in 1..3) { rule.mainClock.advanceTimeBy(64); shoot("slide-$frame") }
+        rule.mainClock.autoAdvance = true
+    }
+
+    @Test fun badges() {
+        val names = listOf(
+            "Koko", "Claude", "ChatGPT", "Gemini", "Netflix", "Spotify", "YouTube", "Prime Video", "Canva", "Adobe", "OneDrive", "Microsoft 365",
+            "Notion", "LinkedIn", "Duolingo", "Dropbox", "Telegram", "PayPal", "Uber", "Uber Eats", "PickMe", "Daraz", "Dialog", "SLT Mobitel", "Hutch",
+            "Airtel", "KFC", "Pizza Hut", "Domino's", "McDonald's", "BOC", "HNB", "Keells", "Cargills", "Gym", "Wi-Fi", "Phone bill", "Train season", "Petrol", "Bus",
+        )
+        rule.setContent {
+            MoneyTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column {
+                        names.chunked(5).forEach { row ->
+                            Row { row.forEach { name -> Column(Modifier.width(80.dp).padding(6.dp)) { NameBadge(name, BILLS); Text(name, maxLines = 1) } } }
+                        }
+                    }
+                }
+            }
+        }
+        shoot("badges")
     }
 
     @Test fun settingsLight() {

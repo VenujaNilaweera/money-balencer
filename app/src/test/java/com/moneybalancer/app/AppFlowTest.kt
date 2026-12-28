@@ -57,7 +57,10 @@ class AppFlowTest {
 
     private fun openEntry(note: String) {
         // The list, not the sideways pages it is in.
-        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(note))
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).let { all ->
+        // The tabs beside the open one are built as well.
+        all[all.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.width > 0f && it.positionInRoot.x == 0f }]
+    }.performScrollToNode(hasText(note))
         rule.onNodeWithText(note).performClick()
     }
 
