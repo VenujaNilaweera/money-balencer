@@ -52,6 +52,7 @@ import com.moneybalancer.app.ui.components.tabular
 import com.moneybalancer.app.ui.entry.CategoryPicker
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 import com.moneybalancer.app.ui.motion.SCAN_KEY
 import com.moneybalancer.app.ui.motion.opensPage
 import com.moneybalancer.app.ui.theme.isLargeText
@@ -80,7 +81,7 @@ fun QuickPanel(
                 WideButton(R.drawable.ic_photo_camera, if (isLargeText) "Scan" else "Scan a bill", Modifier.opensPage(SCAN_KEY, MaterialTheme.shapes.medium), onScan)
                 WideButton(R.drawable.ic_mic, "Say it", Modifier, onSpeak)
             }
-            val perRow = if (isLargeText) 2 else 4
+            val perRow = if (isLargeText) 2 else (offers.size + 1).coerceIn(2, 4)
             (offers + null).chunked(perRow).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { offer ->
@@ -172,6 +173,7 @@ private fun EditButtons(buttons: List<QuickButton>, onChange: (List<QuickButton>
     var name by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     AlertDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = onClose,
         title = { Text("Quick buttons") },
         text = {

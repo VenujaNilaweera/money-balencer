@@ -43,6 +43,14 @@ class AppSettings(context: Context) {
     var lastBackup by mutableStateOf(saved.getLong("lastBackup", 0)); private set
     var backupFailed by mutableStateOf(saved.getBoolean("backupFailed", false)); private set
 
+    init {
+        // Gym used to be a quick button. It is paid once a month, so it is offered under Routines now.
+        if (!saved.getBoolean("gymMoved", false)) {
+            if (saved.contains("quick")) chooseButtons(quickButtons - QuickButton("Gym", Category.HEALTH))
+            saved.edit { putBoolean("gymMoved", true) }
+        }
+    }
+
     fun chooseTheme(value: ThemeChoice) { theme = value; saved.edit { putString("theme", value.name) } }
     fun chooseFeel(value: FeelChoice) { feel = value; saved.edit { putString("feel", value.name) } }
     fun turnLock(on: Boolean) { lockOn = on; saved.edit { putBoolean("lock", on) } }

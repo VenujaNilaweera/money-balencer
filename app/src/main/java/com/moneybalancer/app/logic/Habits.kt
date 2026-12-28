@@ -18,7 +18,7 @@ const val BUS_HOME = "Bus home"
 /** A button that adds something bought often. */
 data class QuickButton(val name: String, val category: Category)
 
-val FIRST_BUTTONS = listOf(QuickButton("Bus", Category.TRANSPORT), QuickButton("Petrol", Category.TRANSPORT), QuickButton("Gym", Category.HEALTH))
+val FIRST_BUTTONS = listOf(QuickButton("Bus", Category.TRANSPORT), QuickButton("Petrol", Category.TRANSPORT))
 
 /** What a quick button would add right now. The amount is null until it has been used once. */
 data class QuickAdd(val button: QuickButton, val note: String, val amountCents: Long?)
