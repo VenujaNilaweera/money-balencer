@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 /*
  * Pages stretch open out of the tile that was tapped, and shrink back into it when closed. A page can
  * also be pulled down with a finger: it follows the finger, and closes or springs back on release.
+ * A page whose tile isn't on the screen slides up from the bottom edge instead.
  */
 
 private const val OPEN_MS = 380
@@ -85,6 +87,13 @@ private class Motion(
 
 private val LocalMotion = compositionLocalOf<Motion?> { null }
 
+/** Tabs are built before they are shown. A tile on a hidden one must not be what a page grows out of. */
+private val LocalIsInFront = compositionLocalOf { { true } }
+
+@Composable
+fun TilesOnlyWhen(isInFront: () -> Boolean, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalIsInFront provides isInFront, content = content)
+
 /** False while the page is still stretching open. Heavy work, such as the keyboard, waits for true. */
 val isPageSettled: Boolean
     @Composable get() = LocalMotion.current?.isSettled ?: true
@@ -102,6 +111,11 @@ fun <T : Any> StretchingPages(page: T, home: T, content: @Composable (T) -> Unit
     val kept = rememberSaveableStateHolder()
     LaunchedEffect(page) {
         val before = state.currentState
+        if (before != page && before == state.targetState) {
+            // Building the page can take longer than a frame. It is built first, so the movement starts smoothly.
+            state.seekTo(0f, page)
+            withFrameNanos {}
+        }
         state.animateTo(page)
         if (before != home && before != page) kept.removeState(before)
     }
@@ -118,7 +132,10 @@ fun <T : Any> StretchingPages(page: T, home: T, content: @Composable (T) -> Unit
     ) {
         transition.AnimatedContent(
             // Only the stretching tile moves; what is behind it stays put.
-            transitionSpec = { EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished },
+            transitionSpec = {
+                (EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished)
+                    .apply { targetContentZIndex = if (targetState == home) 0f else 1f }
+            },
         ) { shown ->
             val isSettled = !transition.isRunning && state.currentState == state.targetState
             CompositionLocalProvider(
@@ -135,27 +152,53 @@ fun <T : Any> StretchingPages(page: T, home: T, content: @Composable (T) -> Unit
 }
 
 /** For a tile: tapping it opens the page that has [opensFrom] with the same [key]. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.opensPage(key: String, shape: Shape): Modifier =
+fun Modifier.opensPage(key: String, shape: Shape): Modifier {
+    val motion = LocalMotion.current ?: return this
     // Lies on top of its page and fades away first, uncovering a plain card that is still growing.
-    sharedWith(key, shape, onTop = 1f, fadeIn(tween(TILE_FADE_MS, OPEN_MS / 4)), fadeOut(tween(TILE_FADE_MS)))
+    return sharedWith(motion, sharedState(motion, key), shape, onTop = 1f, fadeIn(tween(TILE_FADE_MS, OPEN_MS / 4)), fadeOut(tween(TILE_FADE_MS)))
+}
 
 /** For a page: it stretches out of the tile that [opensPage] with the same [key]. */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.opensFrom(key: String, background: Color): Modifier =
+fun Modifier.opensFrom(key: String, background: Color): Modifier {
+    val motion = LocalMotion.current ?: return this
+    val tile = sharedState(motion, key)
+    val away by motion.page.transition.animateFloat({ tween(OPEN_MS, easing = Glide) }) { if (it == EnterExitState.Visible) 0f else 1f }
     // Solid from the first frame, so nothing behind it shows through; only its content fades in.
-    sharedWith(key, PageShape, onTop = 0f, EnterTransition.None, ExitTransition.None)
-        .coveredWhileAway(background, 1f, TILE_FADE_MS, PAGE_FADE_MS)
+    return sharedWith(motion, tile, PageShape, onTop = 0f, EnterTransition.None, ExitTransition.None)
+        .graphicsLayer {
+            translationY = if (tile.isMatchFound) 0f else away * size.height
+            // The clip that the shared bounds bring trails a finger by a frame, which would leave the top corners square.
+            shape = PageShape
+            clip = away > 0f
+        }
+        .coveredWhileAway(background, 1f, TILE_FADE_MS, PAGE_FADE_MS) { tile.isMatchFound }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun sharedState(motion: Motion, key: String): SharedTransitionScope.SharedContentState {
+    val isInFront = LocalIsInFront.current
+    val config = remember(isInFront) {
+        object : SharedTransitionScope.SharedContentConfig {
+            override val SharedTransitionScope.SharedContentState.isEnabled get() = isInFront()
+        }
+    }
+    return with(motion.shared) { rememberSharedContentState(key, config) }
+}
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Modifier.sharedWith(
-    key: String, shape: Shape, onTop: Float, enter: EnterTransition, exit: ExitTransition,
-): Modifier {
-    val motion = LocalMotion.current ?: return this
-    return with(motion.shared) {
+    motion: Motion, state: SharedTransitionScope.SharedContentState,
+    shape: Shape, onTop: Float, enter: EnterTransition, exit: ExitTransition,
+): Modifier =
+    with(motion.shared) {
         this@sharedWith.sharedBounds(
-            rememberSharedContentState(key),
+            state,
             motion.page,
             enter = enter,
             exit = exit,
@@ -166,18 +209,17 @@ private fun Modifier.sharedWith(
             zIndexInOverlay = onTop,
         )
     }
-}
 
 /** Lays [color] over the content, clearing as it comes to the front and returning as it leaves. */
 @Composable
-private fun Modifier.coveredWhileAway(color: Color, strength: Float, delay: Int, duration: Int): Modifier {
+private fun Modifier.coveredWhileAway(color: Color, strength: Float, delay: Int, duration: Int, isOn: () -> Boolean = { true }): Modifier {
     val motion = LocalMotion.current ?: return this
     val cover by motion.page.transition.animateFloat({ tween(duration, delay, Glide) }) {
         if (it == EnterExitState.Visible) 0f else strength
     }
     return drawWithContent {
         drawContent()
-        if (cover > 0f) drawRect(color, alpha = cover)
+        if (cover > 0f && isOn()) drawRect(color, alpha = cover)
     }
 }
 

@@ -1,0 +1,4 @@
+# Has Android translate the app's own screens ahead of time, as Compose's libraries already ask for
+# theirs. Without it every page runs slowly, and stutters, the first few times it is opened.
+HSPLcom/moneybalancer/app/**->**(**)**
+Lcom/moneybalancer/app/**;

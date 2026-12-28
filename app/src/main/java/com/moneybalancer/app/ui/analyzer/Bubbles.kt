@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.logic.Slice
 import com.moneybalancer.app.logic.formatRupees
@@ -64,10 +65,17 @@ internal fun Bubbles(slices: List<Slice>, chosen: Category?, modifier: Modifier 
                     val y by animateFloatAsState(bubble.y)
                     val isChosen = chosen == bubble.slice.category
                     val strength by animateFloatAsState(if (chosen == null || isChosen) 1f else 0.38f)
-                    val size = unit * spot * 2 - 3.dp // a sliver of space between neighbours
+                    val size = unit * bubble.radius * 2 - 3.dp // a sliver of space between neighbours
                     val category = bubble.slice.category
                     Column(
-                        Modifier.offset(inset + unit * (x - spot - left), unit * (y - spot - top)).size(size)
+                        // Moves and grows without being built again for every frame.
+                        Modifier.layout { measurable, _ ->
+                            val width = (unit * spot * 2 - 3.dp).roundToPx().coerceAtLeast(0)
+                            val placeable = measurable.measure(Constraints.fixed(width, width))
+                            layout(width, width) {
+                                placeable.place((inset + unit * (x - spot - left)).roundToPx(), (unit * (y - spot - top)).roundToPx())
+                            }
+                        }
                             .graphicsLayer { alpha = strength }.clip(CircleShape).background(category.colour).clickable { onTap(category) }.padding(4.dp)
                             .clearAndSetSemantics {
                                 contentDescription = "${category.label}, ${formatRupees(bubble.slice.cents)}"

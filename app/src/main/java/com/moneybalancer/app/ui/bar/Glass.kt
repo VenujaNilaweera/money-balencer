@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -27,8 +28,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
+
+/** The blur works on a picture this much smaller. It looks the same and costs a slow phone far less. */
+private const val COARSE = 4f
 
 /** A picture of what lies behind the glass, kept up to date as it scrolls. */
 class Backdrop internal constructor(internal val picture: GraphicsLayer) {
@@ -67,6 +72,7 @@ fun Glass(backdrop: Backdrop, shape: Shape, modifier: Modifier = Modifier, conte
     // A faint light edge is what makes glass read as glass on a dark page.
     val edge = Color.White.copy(alpha = if (isDark) 0.16f else 0.8f)
     val blurred = rememberGraphicsLayer()
+    val blur = with(LocalDensity.current) { (22.dp.toPx() / COARSE).let { BlurEffect(it, it, TileMode.Clamp) } }
     var at by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier
@@ -75,12 +81,13 @@ fun Glass(backdrop: Backdrop, shape: Shape, modifier: Modifier = Modifier, conte
             .onGloballyPositioned { at = it.positionInRoot() }
             .drawBehind {
                 if (canBlur) {
-                    val radius = 22.dp.toPx()
-                    blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-                    blurred.record(size = size.toIntSize()) {
-                        translate(backdrop.at.x - at.x, backdrop.at.y - at.y) { drawLayer(backdrop.picture) }
+                    blurred.renderEffect = blur
+                    blurred.record(size = (size / COARSE).toIntSize()) {
+                        scale(1 / COARSE, Offset.Zero) {
+                            translate(backdrop.at.x - at.x, backdrop.at.y - at.y) { drawLayer(backdrop.picture) }
+                        }
                     }
-                    drawLayer(blurred)
+                    scale(COARSE, Offset.Zero) { drawLayer(blurred) }
                 }
                 drawRect(tint)
             }
