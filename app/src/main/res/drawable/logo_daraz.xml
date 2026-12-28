@@ -1,0 +1,19 @@
+<!-- Arcticons, CC BY-SA 4.0, lines made thicker -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M31.25 26.538c0-3.988-3.262-7.25-7.25-7.25s-7.25 3.262-7.25 7.25v4.712c0 3.988 3.263 7.25 7.25 7.25s7.25-3.262 7.25-7.25m0 7.25v-29"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M5.5 19.6v18.9a4 4 0 0 0 4 4h29a4 4 0 0 0 4-4v-29a4 4 0 0 0-4-4h-29a4 4 0 0 0-4 4z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

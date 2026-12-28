@@ -1,6 +1,7 @@
 package com.moneybalancer.app.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -26,11 +27,16 @@ import com.moneybalancer.app.ui.theme.moneyColors
 
 /** How a name is drawn in its circle. */
 internal sealed interface Look {
-    data class Logo(@param:DrawableRes val picture: Int, val paper: Color, val ink: Color = Color.White) : Look
+    data class Logo(@param:DrawableRes val picture: Int, val paper: Color, val ink: Color = Color.White, val share: Float = 0.52f) : Look
+    /** A logo with several colours of its own. */
+    data class Picture(@param:DrawableRes val picture: Int) : Look
     data class Symbol(@param:DrawableRes val picture: Int) : Look
     /** For names without a free logo: their first letter, in a colour close to their own. */
     data class Letter(val letter: String, val paper: Color, val ink: Color = Color.White) : Look
 }
+
+/** Logos drawn in lines need more room to be read. */
+private const val LINES = 0.62f
 
 /** The first line with a word from the name decides, so particular names stand above general ones. */
 private val LOOKS: List<Pair<String, Look>> = listOf(
@@ -40,6 +46,7 @@ private val LOOKS: List<Pair<String, Look>> = listOf(
     "youtube music" to Look.Logo(R.drawable.logo_youtubemusic, Color(0xFFE0231C)),
     "youtube" to Look.Logo(R.drawable.logo_youtube, Color(0xFFE0231C)),
     "google (drive|one)" to Look.Logo(R.drawable.logo_googledrive, Color(0xFF4285F4)),
+    "uber ?eats" to Look.Logo(R.drawable.logo_ubereats, Color(0xFF1F8A4C), share = 0.6f),
     "uber" to Look.Logo(R.drawable.logo_uber, Color(0xFF1B1B1B)),
     "icloud" to Look.Logo(R.drawable.logo_icloud, Color(0xFF3693F3)),
     "apple music" to Look.Logo(R.drawable.logo_applemusic, Color(0xFFFA243C)),
@@ -50,16 +57,32 @@ private val LOOKS: List<Pair<String, Look>> = listOf(
     "mc ?donald'?s" to Look.Logo(R.drawable.logo_mcdonalds, Color(0xFFFBC817), Color(0xFF7A1F12)),
     "burger king" to Look.Logo(R.drawable.logo_burgerking, Color(0xFFD62300)),
     "starbucks" to Look.Logo(R.drawable.logo_starbucks, Color(0xFF006241)),
-    "koko" to Look.Letter("K", Color(0xFF6B4FA0)),
+    "koko" to Look.Picture(R.drawable.logo_koko),
+    "chat ?gpt|open ?ai" to Look.Logo(R.drawable.logo_chatgpt, Color(0xFF1B1B1B)),
+    "gemini" to Look.Logo(R.drawable.logo_gemini, Color(0xFF3F6FD8)),
+    "canva" to Look.Logo(R.drawable.logo_canva, Color(0xFF12A5B0), share = 0.66f),
+    "adobe|photoshop" to Look.Logo(R.drawable.logo_adobe, Color(0xFFD9231C)),
+    "one ?drive" to Look.Logo(R.drawable.logo_onedrive, Color(0xFF1F6FC2)),
+    "microsoft|office 365" to Look.Logo(R.drawable.logo_microsoft, Color(0xFF3B6EA5), share = 0.44f),
+    "notion" to Look.Logo(R.drawable.logo_notion, Color(0xFF1B1B1B)),
+    "linked ?in" to Look.Logo(R.drawable.logo_linkedin, Color(0xFF0A66C2), share = 0.46f),
+    "duolingo" to Look.Logo(R.drawable.logo_duolingo, Color(0xFF4FA91B)),
+    "dropbox" to Look.Logo(R.drawable.logo_dropbox, Color(0xFF0061FE)),
+    "prime video|amazon prime" to Look.Logo(R.drawable.logo_primevideo, Color(0xFF1B6FC8), share = 0.72f),
+    "telegram" to Look.Logo(R.drawable.logo_telegram, Color(0xFF2895CF), share = 0.66f),
+    "paypal" to Look.Logo(R.drawable.logo_paypal, Color(0xFF123A82)),
     "hnb" to Look.Letter("H", Color(0xFFF2B705), Color(0xFF1D2B57)),
-    "dialog" to Look.Letter("D", Color(0xFFB1274F)),
-    "mobitel|slt" to Look.Letter("M", Color(0xFF2468A8)),
+    "boc|bank of ceylon" to Look.Logo(R.drawable.logo_boc, Color(0xFFF2B705), Color(0xFF2A2408), LINES),
+    "dialog" to Look.Logo(R.drawable.logo_dialog, Color(0xFF9C2A6B), share = LINES),
+    "mobitel|slt" to Look.Logo(R.drawable.logo_slt, Color(0xFF1F62A8), share = LINES),
     "hutch" to Look.Letter("H", Color(0xFFC65A1E)),
-    "airtel" to Look.Letter("A", Color(0xFFC4242B)),
-    "pick ?me" to Look.Letter("P", Color(0xFFF5C518), Color(0xFF2A2408)),
+    "airtel" to Look.Logo(R.drawable.logo_airtel, Color(0xFFC4242B)),
+    "pick ?me" to Look.Logo(R.drawable.logo_pickme, Color(0xFFF5C518), Color(0xFF2A2408), LINES),
     "keells" to Look.Letter("K", Color(0xFF3C8D3A)),
     "cargills" to Look.Letter("C", Color(0xFFB5322A)),
-    "daraz" to Look.Letter("D", Color(0xFFC4562A)),
+    "daraz" to Look.Logo(R.drawable.logo_daraz, Color(0xFFE0601C), share = LINES),
+    "pizza ?hut" to Look.Logo(R.drawable.logo_pizzahut, Color(0xFFC8202F), share = 0.7f),
+    "domino'?s" to Look.Logo(R.drawable.logo_dominos, Color(0xFF1C5C97), share = LINES),
     "wi ?-?fi|fib(re|er)|router|broadband|internet" to Look.Symbol(R.drawable.ic_wifi),
     "season|train|railway" to Look.Symbol(R.drawable.ic_train),
     "gym|fitness" to Look.Symbol(R.drawable.ic_fitness_center),
@@ -92,7 +115,8 @@ fun NameBadge(name: String, category: Category, size: Dp = 44.dp) = LookBadge(re
 private fun LookBadge(look: Look?, category: Category, size: Dp) {
     val scheme = MaterialTheme.colorScheme
     when (look) {
-        is Look.Logo -> Circle(look.paper, size) { Symbol(look.picture, look.ink, size) }
+        is Look.Logo -> Circle(look.paper, size) { Symbol(look.picture, look.ink, size, look.share) }
+        is Look.Picture -> Circle(Color.White, size) { Image(painterResource(look.picture), contentDescription = null, Modifier.size(size * 0.66f)) }
         is Look.Symbol -> Circle(scheme.primaryContainer, size) { Symbol(look.picture, scheme.onPrimaryContainer, size) }
         is Look.Letter -> Circle(look.paper, size) {
             Text(look.letter, Modifier.clearAndSetSemantics {}, color = look.ink, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.SemiBold)
@@ -119,5 +143,5 @@ private fun Circle(paper: Color, size: Dp, content: @Composable () -> Unit) =
 
 /** The name is always written beside it, so it isn't read out as well. */
 @Composable
-private fun Symbol(picture: Int, ink: Color, size: Dp) =
-    Icon(painterResource(picture), contentDescription = null, Modifier.size(size / 2), tint = ink)
+private fun Symbol(picture: Int, ink: Color, size: Dp, share: Float = 0.5f) =
+    Icon(painterResource(picture), contentDescription = null, Modifier.size(size * share), tint = ink)

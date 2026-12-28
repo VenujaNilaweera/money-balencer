@@ -58,8 +58,8 @@ import java.time.temporal.ChronoUnit
 
 /** Common ones to start from, so only the amount and the date are left to fill in. */
 private val STARTERS = listOf(
-    "Wi-Fi" to Category.BILLS, "Phone bill" to Category.PHONE, "Claude" to Category.BILLS,
-    "Train season" to Category.TRANSPORT, "Gym" to Category.HEALTH, "Netflix" to Category.FUN,
+    "Gym" to Category.HEALTH, "Wi-Fi" to Category.BILLS, "Phone bill" to Category.PHONE,
+    "Claude" to Category.BILLS, "Train season" to Category.TRANSPORT, "Netflix" to Category.FUN,
 )
 
 /** Payments that come back, and what is still owed to Koko. */
@@ -99,7 +99,7 @@ fun RoutinesScreen(
         }
         val names = state.routines.map { it.name.lowercase() }
         val starters = STARTERS.filter { (name, _) -> names.none { it.contains(name.lowercase().substringBefore(' ')) } }
-        if (state.routines.size < 4 && starters.isNotEmpty()) {
+        if (state.routines.size < 8 && starters.isNotEmpty()) {
             item {
                 FlowRow(
                     Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -116,7 +116,7 @@ fun RoutinesScreen(
         item {
             Panel {
                 open.forEach { KokoRow(it, state.today) { onOpenKoko(it.first().purchase) } }
-                AddRow("Add a Koko buy", Modifier.opensPage(ADD_KOKO_KEY, MaterialTheme.shapes.medium), onNewKoko)
+                AddRow("Add a Koko buy", Modifier.opensPage(ADD_KOKO_KEY, MaterialTheme.shapes.medium), { NameBadge("Koko", Category.SHOPPING) }, onNewKoko)
             }
         }
         val done = buys.size - open.size
@@ -180,7 +180,7 @@ private fun PayRow(modifier: Modifier, onClick: () -> Unit, badge: @Composable (
     }
 }
 
-/** One arc per round; the paid ones are filled. */
+/** Koko's logo in a ring with one arc per round; the paid ones are filled. */
 @Composable
 internal fun KokoRing(paid: Int, all: Int, size: Dp = 44.dp) {
     val full = moneyColors.good
@@ -197,19 +197,23 @@ internal fun KokoRing(paid: Int, all: Int, size: Dp = 44.dp) {
                 )
             }
         }
-        Text("$paid/$all", style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.SemiBold)
+        NameBadge("Koko", Category.SHOPPING, size * 0.72f)
     }
 }
 
 @Composable
-private fun AddRow(label: String, modifier: Modifier, onClick: () -> Unit) = Row(
+private fun AddRow(
+    label: String, modifier: Modifier,
+    badge: @Composable () -> Unit = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+    onClick: () -> Unit,
+) = Row(
     modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest).clickable(onClick = onClick)
         .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        badge()
     }
     Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 }

@@ -23,7 +23,7 @@ The figures in these pictures are made up.
 
 - **Add in two steps.** The orange button opens the number pad. Type the amount and tap a category: it is
   saved, with an Undo. Or type it all on one line, such as `bus 50` or `kema 400 yesterday`. Singlish works.
-- **Quick buttons** for what you buy often (Bus, Petrol, Gym, or your own). One tap adds it with the last amount.
+- **Quick buttons** for what you buy often (Bus, Petrol, or your own). One tap adds it with the last amount.
 - **Knows your trips.** Transport on a weekday morning is "Bus to office", in the evening "Bus home". It learns
   your real times, and offers the trips you forgot at the end of the day.
 - **Scan a bill.** Reads the amount, date and time, and sums the bill up in one line, such as "Breakfast at
@@ -34,8 +34,9 @@ The figures in these pictures are made up.
 
 **Payments that come back**
 
-- **Routines:** Wi-Fi, phone, a subscription, the train season. Each one adds itself on its date and sets the next.
+- **Routines:** Wi-Fi, phone, a subscription, the gym, the train season. Each one adds itself on its date and sets the next.
 - **Koko:** the full price once, and each of the three rounds comes off only on its own date.
+  A screenshot of the buy, picked in the app or shared from Koko, fills in the shop, the price and the three dates.
 - What is still to come this month is already kept out of what is "left for today".
 
 **Seeing and planning**
@@ -193,5 +194,6 @@ got 13 totals and 12 dates; those helped with tuning. The misses are mostly hand
 ## Licences
 
 Manrope font: SIL Open Font License. Material Symbols icons, the all-MiniLM-L6-v2 model and the PP-OCRv6 models: Apache 2.0.
-ONNX Runtime: MIT. Company logos: [Simple Icons](https://simpleicons.org), CC0; the marks belong to their owners. The
+ONNX Runtime: MIT. Company logos: [Simple Icons](https://simpleicons.org), CC0. PickMe, Daraz, Dialog, SLT, BOC, Pizza Hut and
+Domino's: [Arcticons](https://arcticons.com), CC BY-SA 4.0, with thicker lines. All marks, Koko's too, belong to their owners. The
 formats of HNB's messages were learned from [Salli](https://github.com/prabhavalabs/salli), MIT. The texts are in `third_party/`.
