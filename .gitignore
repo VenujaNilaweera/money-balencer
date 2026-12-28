@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# Real release signing keys must never be committed
+release-key/
+*.jks
+*.keystore
+!app/debug.keystore
+
+# Drawn by tools/bills/make_bills.py
+app/src/androidTest/assets/bills/

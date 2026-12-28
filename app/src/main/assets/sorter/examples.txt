@@ -1,0 +1,1205 @@
+FOOD	lunch packet
+FOOD	rice packet
+FOOD	fried rice
+FOOD	chicken rice
+FOOD	egg fried rice
+FOOD	kottu
+FOOD	chicken kottu
+FOOD	dolphin kottu
+FOOD	koththu roti
+FOOD	string hoppers
+FOOD	indiappam
+FOOD	hoppers
+FOOD	egg hopper
+FOOD	appa
+FOOD	milk rice
+FOOD	roti
+FOOD	coconut roti
+FOOD	egg roti
+FOOD	godamba roti
+FOOD	paratha
+FOOD	naan
+FOOD	dosa
+FOOD	thosai
+FOOD	idli
+FOOD	vadai
+FOOD	parippu wade
+FOOD	ulundu vadai
+FOOD	samosa
+FOOD	patties
+FOOD	fish roll
+FOOD	chinese roll
+FOOD	cutlet
+FOOD	short eats
+FOOD	sausage bun
+FOOD	fish bun
+FOOD	kimbula banis
+FOOD	bun and tea
+FOOD	plain tea
+FOOD	milk tea
+FOOD	nescafe
+FOOD	iced coffee
+FOOD	cappuccino
+FOOD	latte
+FOOD	hot chocolate
+FOOD	milo
+FOOD	falooda
+FOOD	fresh juice
+FOOD	lime juice
+FOOD	avocado juice
+FOOD	king coconut
+FOOD	thambili
+FOOD	soft drink
+FOOD	coke
+FOOD	sprite
+FOOD	cream soda
+FOOD	energy drink
+FOOD	red bull
+FOOD	bubble tea
+FOOD	milkshake
+FOOD	smoothie
+FOOD	pizza
+FOOD	pizza hut
+FOOD	dominos
+FOOD	burger
+FOOD	kfc
+FOOD	mcdonalds
+FOOD	burger king
+FOOD	popeyes
+FOOD	subway
+FOOD	submarine sandwich
+FOOD	sandwich
+FOOD	club sandwich
+FOOD	toast
+FOOD	wrap
+FOOD	shawarma
+FOOD	hot dog
+FOOD	french fries
+FOOD	fried chicken
+FOOD	devilled chicken
+FOOD	nasi goreng
+FOOD	mongolian rice
+FOOD	biryani
+FOOD	buriyani
+FOOD	ramen
+FOOD	noodles
+FOOD	pasta
+FOOD	spaghetti
+FOOD	sushi
+FOOD	dim sum
+FOOD	dumplings
+FOOD	soup
+FOOD	salad
+FOOD	barbecue
+FOOD	bbq dinner
+FOOD	grilled chicken
+FOOD	seafood platter
+FOOD	steak
+FOOD	curry
+FOOD	rice and curry
+FOOD	canteen lunch
+FOOD	canteen
+FOOD	cafeteria
+FOOD	mess food
+FOOD	hostel dinner
+FOOD	breakfast
+FOOD	brunch
+FOOD	lunch
+FOOD	dinner
+FOOD	supper
+FOOD	late night snack
+FOOD	snacks
+FOOD	chips
+FOOD	crisps
+FOOD	popcorn
+FOOD	chocolate
+FOOD	chocolate bar
+FOOD	kitkat
+FOOD	candy
+FOOD	toffee
+FOOD	biscuit packet snack
+FOOD	cookies
+FOOD	cake slice
+FOOD	birthday cake
+FOOD	cupcake
+FOOD	brownie
+FOOD	donut
+FOOD	pastry
+FOOD	dessert
+FOOD	ice cream
+FOOD	magnum
+FOOD	yoghurt drink
+FOOD	wattalapam
+FOOD	kavum
+FOOD	kokis
+FOOD	sweets
+FOOD	pani puri
+FOOD	isso wade
+FOOD	achcharu
+FOOD	pineapple with chilli
+FOOD	cut fruit from cart
+FOOD	roasted peanuts
+FOOD	kadala
+FOOD	corn on the cob
+FOOD	water bottle
+FOOD	bottled water
+FOOD	restaurant
+FOOD	hotel food
+FOOD	cafe with friends
+FOOD	treat for friends
+FOOD	eating out
+FOOD	street food
+FOOD	food court
+FOOD	buffet
+FOOD	uber eats
+FOOD	pickme food
+FOOD	takeaway
+FOOD	food delivery
+FOOD	bakery
+FOOD	perera and sons
+FOOD	barista
+FOOD	java lounge
+FOOD	dinemore
+FOOD	team lunch
+FOOD	midnight food
+FOOD	maggi at canteen
+FOOD	snack
+FOOD	kottu roti
+FOOD	restaurant meal
+FOOD	cafe
+FOOD	coffee
+FOOD	tea
+FOOD	bakery bun
+FOOD	cake
+FOOD	canteen food
+FOOD	juice
+FOOD	biriyani
+FOOD	noodle soup
+FOOD	fast food takeaway
+FOOD	sandwich shop
+FOOD	sweets and dessert
+FOOD	eating out with friends
+FOOD	cola
+FOOD	momos at the mall
+FOOD	cheese kottu
+FOOD	egg rotti
+FOOD	pol sambol and parippu
+FOOD	subway footlong
+FOOD	cup of tea and patties
+FOOD	dinner with batch
+FOOD	submarine
+FOOD	faluda
+FOOD	kiribath
+FOOD	chicken wrap
+FOOD	doughnuts
+FOOD	kopi with friends
+FOOD	dosai
+FOOD	parata
+FOOD	milo packet
+FOOD	ginger beer
+FOOD	burgr king
+FOOD	breakfst
+FOOD	late night maggi
+FOOD	cutlets
+GROCERIES	rice 5kg
+GROCERIES	samba rice
+GROCERIES	red rice
+GROCERIES	basmati
+GROCERIES	flour
+GROCERIES	wheat flour
+GROCERIES	bread loaf
+GROCERIES	butter
+GROCERIES	margarine
+GROCERIES	cheese
+GROCERIES	jam
+GROCERIES	eggs
+GROCERIES	10 eggs
+GROCERIES	milk powder
+GROCERIES	anchor milk
+GROCERIES	fresh milk packet
+GROCERIES	curd
+GROCERIES	yoghurt cups
+GROCERIES	sugar
+GROCERIES	salt
+GROCERIES	pepper
+GROCERIES	chilli powder
+GROCERIES	curry powder
+GROCERIES	turmeric
+GROCERIES	garlic
+GROCERIES	ginger
+GROCERIES	onions
+GROCERIES	big onions
+GROCERIES	potatoes
+GROCERIES	carrots
+GROCERIES	beans
+GROCERIES	cabbage
+GROCERIES	leeks
+GROCERIES	tomatoes
+GROCERIES	pumpkin
+GROCERIES	green chillies
+GROCERIES	spinach
+GROCERIES	gotukola
+GROCERIES	vegetables
+GROCERIES	veggies from market
+GROCERIES	pola
+GROCERIES	fruits
+GROCERIES	bananas
+GROCERIES	apples
+GROCERIES	mangoes
+GROCERIES	papaya
+GROCERIES	oranges
+GROCERIES	coconut
+GROCERIES	coconut milk
+GROCERIES	coconut oil
+GROCERIES	vegetable oil
+GROCERIES	dhal
+GROCERIES	parippu
+GROCERIES	chickpeas
+GROCERIES	soya meat
+GROCERIES	canned fish
+GROCERIES	dried fish
+GROCERIES	sprats
+GROCERIES	fresh fish
+GROCERIES	chicken 1kg
+GROCERIES	raw chicken
+GROCERIES	beef
+GROCERIES	sausages pack
+GROCERIES	frozen food
+GROCERIES	instant noodles pack
+GROCERIES	maggi pack
+GROCERIES	pasta packet
+GROCERIES	cereal
+GROCERIES	oats
+GROCERIES	tea leaves
+GROCERIES	tea packet
+GROCERIES	coffee powder
+GROCERIES	nestomalt
+GROCERIES	biscuits for room
+GROCERIES	marmite
+GROCERIES	sauce bottle
+GROCERIES	tomato sauce
+GROCERIES	vinegar
+GROCERIES	soy sauce
+GROCERIES	soap
+GROCERIES	bath soap
+GROCERIES	body wash
+GROCERIES	shampoo
+GROCERIES	conditioner
+GROCERIES	toothpaste
+GROCERIES	toothbrush
+GROCERIES	mouthwash
+GROCERIES	razor blades
+GROCERIES	shaving cream
+GROCERIES	deodorant
+GROCERIES	sanitary pads
+GROCERIES	tissue
+GROCERIES	toilet paper
+GROCERIES	wet wipes
+GROCERIES	cotton buds
+GROCERIES	washing powder
+GROCERIES	surf excel
+GROCERIES	detergent
+GROCERIES	fabric softener
+GROCERIES	dishwash liquid
+GROCERIES	vim
+GROCERIES	scrubber
+GROCERIES	harpic
+GROCERIES	floor cleaner
+GROCERIES	bleach
+GROCERIES	garbage bags
+GROCERIES	mosquito coils
+GROCERIES	mosquito repellent
+GROCERIES	matches
+GROCERIES	candles
+GROCERIES	air freshener
+GROCERIES	supermarket
+GROCERIES	keells
+GROCERIES	cargills food city
+GROCERIES	arpico supercenter
+GROCERIES	spar
+GROCERIES	glomark
+GROCERIES	laugfs supermarket
+GROCERIES	sathosa
+GROCERIES	grocery shopping
+GROCERIES	weekly groceries
+GROCERIES	monthly shopping for kitchen
+GROCERIES	ingredients for cooking
+GROCERIES	household supplies
+GROCERIES	corner shop kade
+GROCERIES	baby food
+GROCERIES	cat food
+GROCERIES	dog food
+GROCERIES	fruit
+GROCERIES	milk
+GROCERIES	bread
+GROCERIES	groceries
+GROCERIES	laundry detergent
+GROCERIES	raw meat
+GROCERIES	lentils
+GROCERIES	butter and cheese
+GROCERIES	kitchen supplies
+GROCERIES	cleaning supplies
+GROCERIES	market shopping for food
+GROCERIES	toilet rolls
+GROCERIES	seasoning
+GROCERIES	onions and potatoes
+GROCERIES	cooking oil
+GROCERIES	dish soap
+GROCERIES	red lentils
+GROCERIES	bananas from pola
+GROCERIES	spices
+GROCERIES	yoghurt pack
+GROCERIES	cornflakes
+GROCERIES	fish from market
+TRANSPORT	bus
+TRANSPORT	bus fare
+TRANSPORT	bus ticket
+TRANSPORT	bus to campus
+TRANSPORT	ctb bus
+TRANSPORT	highway bus
+TRANSPORT	ac bus
+TRANSPORT	intercity bus
+TRANSPORT	train
+TRANSPORT	train ticket
+TRANSPORT	train season
+TRANSPORT	railway
+TRANSPORT	observation saloon ticket
+TRANSPORT	tuk
+TRANSPORT	tuk tuk
+TRANSPORT	three wheel
+TRANSPORT	threewheeler
+TRANSPORT	trishaw
+TRANSPORT	uber
+TRANSPORT	pickme
+TRANSPORT	pickme ride
+TRANSPORT	taxi
+TRANSPORT	cab home
+TRANSPORT	airport taxi
+TRANSPORT	van hire
+TRANSPORT	office van
+TRANSPORT	school van
+TRANSPORT	shuttle
+TRANSPORT	ride home
+TRANSPORT	ride share
+TRANSPORT	petrol
+TRANSPORT	petrol for bike
+TRANSPORT	petrol 95
+TRANSPORT	diesel
+TRANSPORT	fuel
+TRANSPORT	filling station
+TRANSPORT	lanka ioc
+TRANSPORT	ceypetco
+TRANSPORT	full tank
+TRANSPORT	parking
+TRANSPORT	parking ticket
+TRANSPORT	highway toll
+TRANSPORT	expressway
+TRANSPORT	traffic fine
+TRANSPORT	speeding fine
+TRANSPORT	bike repair
+TRANSPORT	bicycle repair
+TRANSPORT	puncture
+TRANSPORT	tyre
+TRANSPORT	tyre change
+TRANSPORT	air for tyres
+TRANSPORT	motorbike service
+TRANSPORT	vehicle service
+TRANSPORT	car wash
+TRANSPORT	oil change
+TRANSPORT	brake pads
+TRANSPORT	chain lube
+TRANSPORT	spark plug
+TRANSPORT	battery for bike
+TRANSPORT	helmet
+TRANSPORT	raincoat for bike
+TRANSPORT	driving licence
+TRANSPORT	driving lessons
+TRANSPORT	vehicle insurance
+TRANSPORT	revenue licence
+TRANSPORT	emission test
+TRANSPORT	car rental
+TRANSPORT	scooter rental
+TRANSPORT	bike rental
+TRANSPORT	flight ticket
+TRANSPORT	air ticket
+TRANSPORT	luggage fee
+TRANSPORT	boat ride to island
+TRANSPORT	ferry
+TRANSPORT	going home by bus
+TRANSPORT	trip to colombo by train
+TRANSPORT	travel to kandy
+TRANSPORT	transport to exam centre
+TRANSPORT	transport to internship
+TRANSPORT	commute
+TRANSPORT	taxi ride
+TRANSPORT	uber ride
+TRANSPORT	car repair
+TRANSPORT	travel to work
+TRANSPORT	plane ticket
+TRANSPORT	ride to the airport
+TRANSPORT	bus pass
+TRANSPORT	motorcycle maintenance
+TRANSPORT	travel to another city
+TRANSPORT	threewheeler to station
+TRANSPORT	bike fuel
+TRANSPORT	puncture repair
+TRANSPORT	intercity to kandy
+TRANSPORT	ticket to galle
+TRANSPORT	season ticket
+TRANSPORT	airport ride
+TRANSPORT	van fare
+TRANSPORT	yaka to town
+TRANSPORT	hired a scooter
+TRANSPORT	tolls
+TRANSPORT	engine oil
+TRANSPORT	train to matara
+TRANSPORT	petrl
+TRANSPORT	office transport
+TRANSPORT	flight to jaffna
+TRANSPORT	octane 92
+RENT	rent
+RENT	room rent
+RENT	house rent
+RENT	boarding
+RENT	boarding fee
+RENT	boarding place
+RENT	bodima
+RENT	annex
+RENT	annex rent
+RENT	apartment
+RENT	hostel fee
+RENT	hostel
+RENT	dorm
+RENT	key money
+RENT	advance for room
+RENT	rent deposit
+RENT	landlord
+RENT	paid the landlord
+RENT	aunty at boarding
+RENT	lodging
+RENT	accommodation
+RENT	shared house
+RENT	flat share
+RENT	lease
+RENT	january rent
+RENT	half month rent
+RENT	room booking for semester
+RENT	boarding house
+RENT	apartment rent
+RENT	housing deposit
+RENT	annex advance
+RENT	landlord january
+RENT	house deposit
+RENT	dorm payment
+RENT	monthly accommodation
+RENT	rooom rent
+BILLS	electricity
+BILLS	electricity bill
+BILLS	light bill
+BILLS	current bill
+BILLS	ceb
+BILLS	leco
+BILLS	power bill
+BILLS	water bill
+BILLS	water board
+BILLS	nwsdb
+BILLS	gas
+BILLS	gas cylinder
+BILLS	litro gas
+BILLS	laugfs gas
+BILLS	gas refill
+BILLS	wifi
+BILLS	wifi bill
+BILLS	internet bill
+BILLS	home internet
+BILLS	fibre
+BILLS	fiber bill
+BILLS	slt fibre
+BILLS	router
+BILLS	router rental
+BILLS	broadband
+BILLS	cable tv
+BILLS	tv subscription
+BILLS	dialog tv
+BILLS	peo tv
+BILLS	satellite tv
+BILLS	garbage collection
+BILLS	municipal tax
+BILLS	assessment tax
+BILLS	maintenance fee
+BILLS	utilities
+BILLS	share of bills
+BILLS	insurance premium
+BILLS	loan instalment
+BILLS	bank charges
+BILLS	credit card payment
+BILLS	utility bill
+BILLS	television subscription bill
+BILLS	household bill
+BILLS	loan payment
+BILLS	insurance
+BILLS	electric bill
+BILLS	fibre connection
+BILLS	garbage fee
+BILLS	router monthly
+BILLS	solar loan instalment
+PHONE	reload
+PHONE	phone reload
+PHONE	dialog reload
+PHONE	mobitel reload
+PHONE	hutch reload
+PHONE	airtel reload
+PHONE	data
+PHONE	data card
+PHONE	data package
+PHONE	mobile data
+PHONE	1gb
+PHONE	anytime data
+PHONE	night data
+PHONE	youtube package
+PHONE	whatsapp package
+PHONE	social media package
+PHONE	zoom package
+PHONE	sim
+PHONE	new sim
+PHONE	esim
+PHONE	phone bill
+PHONE	dialog bill
+PHONE	mobitel bill
+PHONE	postpaid bill
+PHONE	top up
+PHONE	recharge
+PHONE	call minutes
+PHONE	call package
+PHONE	idd call
+PHONE	sms package
+PHONE	phone credit
+PHONE	internet card
+PHONE	hotspot data
+PHONE	dongle data
+PHONE	sim card
+PHONE	mobile recharge
+PHONE	calling minutes
+PHONE	internet data for phone
+PHONE	1gb package
+PHONE	night time data
+PHONE	mobile top-up
+PHONE	new sim card
+PHONE	prepaid card
+PHONE	hutch 344
+PHONE	airtel recharge
+PHONE	relod
+EDUCATION	books
+EDUCATION	textbook
+EDUCATION	exercise books
+EDUCATION	cr book
+EDUCATION	notebook
+EDUCATION	a4 paper
+EDUCATION	a4 sheets
+EDUCATION	half sheets
+EDUCATION	photocopy
+EDUCATION	photocopies
+EDUCATION	printouts
+EDUCATION	printing notes
+EDUCATION	colour print
+EDUCATION	poster printing
+EDUCATION	binding
+EDUCATION	report binding
+EDUCATION	thesis printing
+EDUCATION	laminating
+EDUCATION	pens
+EDUCATION	gel pens
+EDUCATION	pencil
+EDUCATION	eraser
+EDUCATION	ruler
+EDUCATION	highlighters
+EDUCATION	marker pens
+EDUCATION	correction pen
+EDUCATION	stapler
+EDUCATION	files
+EDUCATION	folder
+EDUCATION	glue
+EDUCATION	drawing tools
+EDUCATION	graph paper
+EDUCATION	calculator
+EDUCATION	scientific calculator
+EDUCATION	casio
+EDUCATION	lab coat
+EDUCATION	lab manual
+EDUCATION	lab fee
+EDUCATION	components
+EDUCATION	electronic components
+EDUCATION	resistors
+EDUCATION	breadboard
+EDUCATION	arduino
+EDUCATION	esp32
+EDUCATION	sensors
+EDUCATION	jumper wires
+EDUCATION	multimeter
+EDUCATION	soldering wire
+EDUCATION	pcb printing
+EDUCATION	motor for project
+EDUCATION	project materials
+EDUCATION	model making
+EDUCATION	exam fee
+EDUCATION	repeat exam fee
+EDUCATION	course fee
+EDUCATION	semester fee
+EDUCATION	registration fee
+EDUCATION	university fee
+EDUCATION	tuition
+EDUCATION	tuition class
+EDUCATION	maths class
+EDUCATION	english class
+EDUCATION	ielts
+EDUCATION	cima
+EDUCATION	certificate
+EDUCATION	udemy
+EDUCATION	coursera
+EDUCATION	online course
+EDUCATION	library fine
+EDUCATION	library
+EDUCATION	past papers
+EDUCATION	tute
+EDUCATION	tutes
+EDUCATION	notes
+EDUCATION	reference book
+EDUCATION	bookshop
+EDUCATION	sarasavi
+EDUCATION	gunasena
+EDUCATION	convocation
+EDUCATION	graduation
+EDUCATION	cloak
+EDUCATION	student id card
+EDUCATION	seminar
+EDUCATION	workshop fee
+EDUCATION	conference registration
+EDUCATION	ieee membership
+EDUCATION	hackathon registration
+EDUCATION	field visit
+EDUCATION	assignment
+EDUCATION	software licence for course
+EDUCATION	printing
+EDUCATION	stationery
+EDUCATION	pens and pencils
+EDUCATION	lab equipment
+EDUCATION	assignment printing
+EDUCATION	university registration
+EDUCATION	electronic components for project
+EDUCATION	language test
+EDUCATION	paper
+EDUCATION	workshop
+EDUCATION	binding thesis
+EDUCATION	semester registration
+EDUCATION	graph sheets
+EDUCATION	workshop registration
+EDUCATION	coursera subscription
+EDUCATION	file folder
+EDUCATION	project components
+EDUCATION	arduino kit
+EDUCATION	textbooks
+EDUCATION	exam registration
+EDUCATION	a4 bundle
+EDUCATION	spiral binding
+EDUCATION	soldering iron
+EDUCATION	resistors and breadboard
+EDUCATION	convocation cloak
+EDUCATION	highlightr
+EDUCATION	class fees
+HEALTH	medicine
+HEALTH	tablets
+HEALTH	panadol
+HEALTH	paracetamol
+HEALTH	antibiotics
+HEALTH	cough syrup
+HEALTH	vitamins
+HEALTH	vitamin c
+HEALTH	supplements
+HEALTH	ointment
+HEALTH	balm
+HEALTH	siddhalepa
+HEALTH	ayurvedic medicine
+HEALTH	oil for pain
+HEALTH	bandage
+HEALTH	plasters
+HEALTH	dettol
+HEALTH	face masks
+HEALTH	sanitizer
+HEALTH	thermometer
+HEALTH	inhaler
+HEALTH	eye drops
+HEALTH	pharmacy
+HEALTH	chemist
+HEALTH	osusala
+HEALTH	healthguard
+HEALTH	doctor
+HEALTH	doctor channeling
+HEALTH	channelling fee
+HEALTH	consultation
+HEALTH	clinic
+HEALTH	hospital
+HEALTH	asiri
+HEALTH	nawaloka
+HEALTH	lanka hospitals
+HEALTH	opd
+HEALTH	blood test
+HEALTH	lab report
+HEALTH	x-ray
+HEALTH	scan
+HEALTH	ecg
+HEALTH	dentist
+HEALTH	tooth extraction
+HEALTH	filling
+HEALTH	braces
+HEALTH	dental
+HEALTH	optician
+HEALTH	spectacles
+HEALTH	glasses
+HEALTH	contact lenses
+HEALTH	eye test
+HEALTH	vision care
+HEALTH	skin doctor
+HEALTH	dermatologist
+HEALTH	physio
+HEALTH	physiotherapy
+HEALTH	vaccine
+HEALTH	injection
+HEALTH	gym
+HEALTH	gym membership
+HEALTH	gym fee
+HEALTH	personal trainer
+HEALTH	whey protein
+HEALTH	protein powder
+HEALTH	creatine
+HEALTH	yoga class
+HEALTH	massage for back pain
+HEALTH	counselling
+HEALTH	therapist
+HEALTH	surgery
+HEALTH	ambulance
+HEALTH	medical certificate
+HEALTH	first aid
+HEALTH	blood pressure check
+HEALTH	glasses for eyes
+HEALTH	medical test
+HEALTH	vaccination
+HEALTH	herbal remedy
+HEALTH	therapy
+HEALTH	dental cleaning
+HEALTH	bandages
+HEALTH	eye checkup
+HEALTH	skin cream from doctor
+HEALTH	face mask
+HEALTH	xray
+HEALTH	asthma inhaler
+HEALTH	tooth filling
+HEALTH	channelling
+HEALTH	samahan
+SHOPPING	clothes
+SHOPPING	t shirt
+SHOPPING	tshirt
+SHOPPING	shirt
+SHOPPING	blouse
+SHOPPING	trouser
+SHOPPING	jeans
+SHOPPING	shorts
+SHOPPING	skirt
+SHOPPING	frock
+SHOPPING	dress
+SHOPPING	saree
+SHOPPING	kurta
+SHOPPING	jacket
+SHOPPING	hoodie
+SHOPPING	sweater
+SHOPPING	underwear
+SHOPPING	socks
+SHOPPING	shoes
+SHOPPING	sneakers
+SHOPPING	slippers
+SHOPPING	sandals
+SHOPPING	heels
+SHOPPING	bata
+SHOPPING	dsi
+SHOPPING	belt
+SHOPPING	tie
+SHOPPING	cap
+SHOPPING	hat
+SHOPPING	bag
+SHOPPING	backpack
+SHOPPING	handbag
+SHOPPING	wallet
+SHOPPING	purse
+SHOPPING	watch
+SHOPPING	watch battery
+SHOPPING	sunglasses
+SHOPPING	ring
+SHOPPING	necklace
+SHOPPING	earrings
+SHOPPING	bracelet
+SHOPPING	perfume
+SHOPPING	cologne
+SHOPPING	makeup
+SHOPPING	lipstick
+SHOPPING	face wash
+SHOPPING	moisturiser
+SHOPPING	sunscreen
+SHOPPING	hair gel
+SHOPPING	hair oil
+SHOPPING	hair dryer
+SHOPPING	haircut
+SHOPPING	salon
+SHOPPING	barber
+SHOPPING	facial
+SHOPPING	manicure
+SHOPPING	tailor
+SHOPPING	alterations
+SHOPPING	umbrella
+SHOPPING	raincoat
+SHOPPING	phone cover
+SHOPPING	phone case
+SHOPPING	screen protector
+SHOPPING	tempered glass
+SHOPPING	charger
+SHOPPING	charging cable
+SHOPPING	type c cable
+SHOPPING	power bank
+SHOPPING	earphones
+SHOPPING	earbuds
+SHOPPING	headset
+SHOPPING	headphones
+SHOPPING	speaker
+SHOPPING	mouse
+SHOPPING	keyboard
+SHOPPING	pen drive
+SHOPPING	usb
+SHOPPING	hard disk
+SHOPPING	ssd
+SHOPPING	memory card
+SHOPPING	laptop
+SHOPPING	laptop bag
+SHOPPING	laptop stand
+SHOPPING	monitor
+SHOPPING	webcam
+SHOPPING	new phone
+SHOPPING	phone display repair
+SHOPPING	laptop repair
+SHOPPING	tablet device
+SHOPPING	smart watch
+SHOPPING	bulb
+SHOPPING	extension cord
+SHOPPING	plug base
+SHOPPING	fan
+SHOPPING	table fan
+SHOPPING	iron
+SHOPPING	kettle
+SHOPPING	rice cooker
+SHOPPING	table lamp
+SHOPPING	chair
+SHOPPING	table
+SHOPPING	mattress
+SHOPPING	pillow
+SHOPPING	bedsheet
+SHOPPING	blanket
+SHOPPING	towel
+SHOPPING	bucket
+SHOPPING	curtain
+SHOPPING	mirror
+SHOPPING	clothes rack
+SHOPPING	hangers
+SHOPPING	plates
+SHOPPING	mug
+SHOPPING	lunch box
+SHOPPING	knife
+SHOPPING	padlock
+SHOPPING	tools
+SHOPPING	flowers
+SHOPPING	bouquet
+SHOPPING	gift for friend
+SHOPPING	birthday gift for her
+SHOPPING	present for mom
+SHOPPING	gift wrapping
+SHOPPING	greeting card
+SHOPPING	toy for nephew
+SHOPPING	daraz
+SHOPPING	daraz order
+SHOPPING	ebay
+SHOPPING	aliexpress
+SHOPPING	amazon order
+SHOPPING	temu
+SHOPPING	kapruka
+SHOPPING	odel
+SHOPPING	nolimit
+SHOPPING	fashion bug
+SHOPPING	cool planet
+SHOPPING	kandy selection
+SHOPPING	online order
+SHOPPING	house of fashions
+SHOPPING	trousers
+SHOPPING	phone charger
+SHOPPING	cosmetics
+SHOPPING	jewellery
+SHOPPING	furniture
+SHOPPING	household items
+SHOPPING	gift for a friend
+SHOPPING	online shopping
+SHOPPING	electronics accessory
+SHOPPING	bedding
+SHOPPING	computer accessory
+SHOPPING	watch strap
+SHOPPING	new wallet
+SHOPPING	usb cable
+SHOPPING	mouse and keyboard
+SHOPPING	birthday present for amma
+SHOPPING	cushion cover
+FUN	movie
+FUN	movie ticket
+FUN	cinema
+FUN	film
+FUN	scope cinemas
+FUN	pvr
+FUN	netflix
+FUN	spotify
+FUN	youtube premium
+FUN	disney plus
+FUN	prime video
+FUN	apple music
+FUN	game
+FUN	video game
+FUN	steam
+FUN	steam game
+FUN	playstation
+FUN	ps5 game
+FUN	xbox
+FUN	gaming cafe
+FUN	pubg
+FUN	pubg uc
+FUN	free fire diamonds
+FUN	robux
+FUN	valorant points
+FUN	mobile legends
+FUN	concert
+FUN	concert ticket
+FUN	musical show
+FUN	dj night
+FUN	party
+FUN	birthday party
+FUN	batch party
+FUN	night out
+FUN	club entry
+FUN	bar
+FUN	pub
+FUN	beer
+FUN	beers
+FUN	arrack
+FUN	wine
+FUN	vodka
+FUN	cigarettes
+FUN	shisha
+FUN	karaoke
+FUN	bowling
+FUN	pool table
+FUN	snooker
+FUN	arcade
+FUN	escape room
+FUN	go karting
+FUN	paintball
+FUN	theme park
+FUN	leisure world
+FUN	water park
+FUN	zoo
+FUN	museum
+FUN	botanical garden
+FUN	safari
+FUN	yala
+FUN	trip
+FUN	batch trip
+FUN	trip to ella
+FUN	beach day
+FUN	camping
+FUN	hiking
+FUN	hotel stay for weekend
+FUN	day outing
+FUN	picnic
+FUN	vacation
+FUN	cricket
+FUN	cricket match
+FUN	rugby match
+FUN	football
+FUN	futsal
+FUN	badminton
+FUN	badminton court
+FUN	table tennis
+FUN	chess
+FUN	swimming
+FUN	pool entrance
+FUN	surfing lesson
+FUN	cycling event
+FUN	marathon registration
+FUN	guitar
+FUN	guitar strings
+FUN	art supplies for hobby
+FUN	novel
+FUN	comics
+FUN	manga
+FUN	board game
+FUN	playing cards
+FUN	lottery
+FUN	betting
+FUN	festival
+FUN	carnival
+FUN	exhibition
+FUN	drama
+FUN	theatre
+FUN	netflix subscription
+FUN	sports with friends
+FUN	music festival
+FUN	outing
+FUN	alcohol drinks at bar
+FUN	amusement park
+FUN	museum visit
+FUN	hobby
+FUN	camping trip
+FUN	in-game purchase
+FUN	playing football
+FUN	concert tickets
+FUN	steam sale
+FUN	beach trip with friends
+FUN	zoo entrance
+FUN	swimming pool
+FUN	playstation store
+FUN	hiking gear
+FUN	cricket match tickets
+FUN	lanka comic con
+FUN	board games
+ALLOWANCE	allowance
+ALLOWANCE	monthly allowance
+ALLOWANCE	pocket money
+ALLOWANCE	money from home
+ALLOWANCE	money from dad
+ALLOWANCE	money from mom
+ALLOWANCE	amma sent
+ALLOWANCE	thaththa sent
+ALLOWANCE	amma gave money
+ALLOWANCE	appa sent
+ALLOWANCE	dad transferred
+ALLOWANCE	mom transferred
+ALLOWANCE	parents
+ALLOWANCE	father gave
+ALLOWANCE	mother gave
+ALLOWANCE	brother sent money for expenses
+ALLOWANCE	uncle sends monthly
+ALLOWANCE	mahapola
+ALLOWANCE	bursary
+ALLOWANCE	scholarship
+ALLOWANCE	student grant
+ALLOWANCE	weekly allowance
+ALLOWANCE	money from parents
+ALLOWANCE	money from father
+ALLOWANCE	money from mother
+ALLOWANCE	family sent money
+ALLOWANCE	money from thaththa
+ALLOWANCE	amma sent money
+ALLOWANCE	monthly pocket money
+ALLOWANCE	dad gave
+ALLOWANCE	mahapola instalment
+ALLOWANCE	from parents
+ALLOWANCE	scholarship payment
+ALLOWANCE	transfer from home
+SALARY	salary
+SALARY	wages
+SALARY	pay
+SALARY	internship
+SALARY	internship allowance from company
+SALARY	intern salary
+SALARY	part time job
+SALARY	part time pay
+SALARY	freelance
+SALARY	fiverr
+SALARY	upwork
+SALARY	client paid
+SALARY	project payment received
+SALARY	commission
+SALARY	overtime
+SALARY	bonus from work
+SALARY	paid for tutoring
+SALARY	gave tuition got paid
+SALARY	teaching a student payment
+SALARY	photography gig payment
+SALARY	delivery job earnings
+SALARY	stipend
+SALARY	web design payment
+SALARY	first pay
+SALARY	internship payment
+SALARY	freelance income
+SALARY	paycheck
+SALARY	money earned from work
+SALARY	teaching income
+SALARY	client paid me
+SALARY	intern pay
+SALARY	part time job pay
+SALARY	tuition teaching income
+SALARY	freelancing payment
+SALARY	november wages
+SALARY	stipend from company
+SALARY	overtime pay
+GIFT	birthday money
+GIFT	birthday money from uncle
+GIFT	gift from aunt
+GIFT	cash gift
+GIFT	money for avurudu
+GIFT	new year money
+GIFT	angpao
+GIFT	christmas money
+GIFT	gift from grandma
+GIFT	got money as a present
+GIFT	achchi gave for birthday
+GIFT	wedding gift cash
+GIFT	cash gift from relative
+GIFT	gift money received
+GIFT	money for new year
+GIFT	birthday cash from aunty
+GIFT	avurudu money
+GIFT	christmas gift money
+GIFT	gift from akka
+OTHER_INCOME	refund
+OTHER_INCOME	got a refund
+OTHER_INCOME	daraz refund
+OTHER_INCOME	returned item refund
+OTHER_INCOME	cashback
+OTHER_INCOME	bank interest
+OTHER_INCOME	savings interest
+OTHER_INCOME	sold phone
+OTHER_INCOME	sold my old laptop
+OTHER_INCOME	sold books
+OTHER_INCOME	sold bike
+OTHER_INCOME	friend paid back
+OTHER_INCOME	friend returned money
+OTHER_INCOME	loan returned
+OTHER_INCOME	settled up by friends
+OTHER_INCOME	prize money
+OTHER_INCOME	won competition
+OTHER_INCOME	won lottery
+OTHER_INCOME	hackathon prize
+OTHER_INCOME	dividend
+OTHER_INCOME	insurance claim
+OTHER_INCOME	found money
+OTHER_INCOME	deposit returned
+OTHER_INCOME	interest from bank
+OTHER_INCOME	sold something
+OTHER_INCOME	prize money won
+OTHER_INCOME	friend returned the money
+OTHER_INCOME	sale of old item
+OTHER_INCOME	sold old phone
+OTHER_INCOME	tax refund
+OTHER_INCOME	cashback offer
+OTHER_INCOME	friend paid me back
+STARTING_BALANCE	starting balance
+STARTING_BALANCE	opening balance
+STARTING_BALANCE	money i have now
+STARTING_BALANCE	cash in hand
+STARTING_BALANCE	bank balance
+STARTING_BALANCE	current balance
+STARTING_BALANCE	what i have now
+STARTING_BALANCE	balance brought forward
+STARTING_BALANCE	wallet balance
+STARTING_BALANCE	initial amount

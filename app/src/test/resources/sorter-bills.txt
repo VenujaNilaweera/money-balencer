@@ -1,0 +1,35 @@
+GROCERIES|Saman Stores|eggs large;anchor milk;samba rice kg
+GROCERIES|Keells Super|eggs s;milk l;bread
+GROCERIES|Cargills Food City|kist jam;munchee cream cracker;sunlight soap;ambewela milk
+GROCERIES|Arpico Supercentre|basmathi rice;coconut oil;dhal kg
+GROCERIES|Nimal Grocery|sugar kg;tea leaves;red onions;potatoes
+GROCERIES|Laugfs Super|vim dishwash;maggi noodles;yoghurt
+GROCERIES|Glomark|chicken kg;carrots;cheese slices
+GROCERIES|Perera and Sons Traders|canned fish;flour;soya meat
+FOOD|Sampath Hotel & Bakery|chicken kottu;plain tea
+FOOD|Pizza Hut|large pan pizza;garlic bread;pepsi
+FOOD|Perera & Sons|fish bun;egg roll;nescafe
+FOOD|Barista|cappuccino;chocolate muffin
+FOOD|Royal Restaurant|fried rice chicken;chopsuey;iced coffee
+FOOD|KFC Majestic City|zinger burger;fries;coke
+FOOD|Juice Bar|mango juice;sandwich
+FOOD|Upali's|hoppers;string hoppers;fish curry
+TRANSPORT|Lanka Ioc|petrol octane;litres
+TRANSPORT|Ceypetco Filling Station|auto diesel;litres
+TRANSPORT|Southern Expressway|toll class;entry kottawa;exit matara
+HEALTH|Union Chemists|panadol;amoxicillin;vitamin c
+HEALTH|Healthguard Pharmacy|piriton;bandage;sun cream
+HEALTH|Asiri Hospital|consultation fee;hospital charges
+EDUCATION|Sarasavi Bookshop|exercise book;blue pen;ruler
+EDUCATION|Campus Communication|photocopy a;binding;print colour
+EDUCATION|MD Gunasena|text book;highlighter
+SHOPPING|Odel|mens t shirt;denim trouser
+SHOPPING|No Limit|ladies blouse;socks pack
+SHOPPING|Singer Mega|electric kettle;warranty
+SHOPPING|Bata|school shoes;polish
+PHONE|Dialog Arcade|reload;data card
+PHONE|Mobitel Shop|sim card;router
+FUN|Scope Cinemas|movie ticket adult;popcorn
+FUN|Liberty Cinema|ticket;seat
+BILLS|Ceylon Electricity Board|units;fixed charge;arrears
+BILLS|Water Board|usage units;service charge

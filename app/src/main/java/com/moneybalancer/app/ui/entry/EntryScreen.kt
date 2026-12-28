@@ -1,0 +1,364 @@
+package com.moneybalancer.app.ui.entry
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.moneybalancer.app.R
+import com.moneybalancer.app.logic.Receipt
+import com.moneybalancer.app.logic.centsToInput
+import com.moneybalancer.app.logic.parseCents
+import com.moneybalancer.app.logic.parseQuickEntry
+import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.TxnType
+import com.moneybalancer.app.model.minuteOfDay
+import com.moneybalancer.app.model.timeAt
+import com.moneybalancer.app.sorter.Suggestion
+import com.moneybalancer.app.ui.components.dayLabel
+import com.moneybalancer.app.ui.components.timeLabel
+import com.moneybalancer.app.ui.motion.PullToClose
+import com.moneybalancer.app.ui.theme.moneyColors
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+
+/** Stands for "no time" where a saved number is needed. */
+internal const val NO_TIME = -1
+
+/**
+ * One screen for three jobs. For a new entry, tapping a category saves at once; when editing
+ * [existing] or checking a [receipt], everything can be looked over first and Save finishes.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EntryScreen(
+    existing: Txn?,
+    receipt: Receipt?,
+    /** Text to start a new entry with, such as what was said. */
+    startText: String,
+    /** The month on show. A new entry in a past month starts on its last day. */
+    month: YearMonth,
+    suggest: suspend (String, TxnType?, Receipt?) -> Suggestion,
+    onScan: () -> Unit,
+    onSpeak: () -> Unit,
+    onSave: (Txn) -> Unit,
+    onDelete: (Txn) -> Unit,
+    onClose: () -> Unit,
+) {
+    val isNew = existing == null && receipt == null
+    val firstDate = existing?.date ?: receipt?.date
+        ?: LocalDate.now().let { if (month < YearMonth.from(it)) month.atEndOfMonth() else it }
+    val firstNote = existing?.note ?: receipt?.shop.orEmpty()
+
+    var amount by rememberSaveable {
+        mutableStateOf((existing?.amountCents ?: receipt?.cents)?.let(::centsToInput) ?: "")
+    }
+    // Once the amount is typed in its own field, numbers in the note are just part of the note.
+    var amountTyped by rememberSaveable { mutableStateOf(!isNew) }
+    var text by rememberSaveable { mutableStateOf(firstNote) }
+    var epochDay by rememberSaveable { mutableStateOf(firstDate.toEpochDay()) }
+    var minutes by rememberSaveable {
+        val time = when {
+            existing != null -> existing.time
+            receipt != null -> receipt.time
+            else -> LocalTime.now().takeIf { firstDate == LocalDate.now() }
+        }
+        mutableStateOf(time?.minuteOfDay ?: NO_TIME)
+    }
+    var dateChosen by rememberSaveable { mutableStateOf(false) }
+    var timeChosen by rememberSaveable { mutableStateOf(!isNew) }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
+    var dialog by rememberSaveable { mutableStateOf<EntryDialog?>(null) }
+
+    val line = parseQuickEntry(text, LocalDate.now())
+    val note = if (isNew && !amountTyped) line.note else text.trim()
+
+    // What the user picked themselves; null leaves the decision to the suggestion.
+    var chosenType by rememberSaveable { mutableStateOf(existing?.category?.type) }
+    var chosenCategory by rememberSaveable { mutableStateOf(existing?.category) }
+    // Null until the first answer, which takes a moment while the model loads.
+    val suggestion by produceState<Suggestion?>(null, note, chosenType) {
+        value = suggest(note, chosenType, receipt)
+    }
+    val category = chosenCategory ?: suggestion?.category
+    val type = chosenType ?: category?.type ?: TxnType.EXPENSE
+
+    fun onText(typed: String) {
+        text = typed.take(200)
+        if (!isNew) return
+        val read = parseQuickEntry(text, LocalDate.now())
+        if (!amountTyped) amount = read.cents?.let(::centsToInput) ?: ""
+        if (!dateChosen) {
+            val date = read.date ?: firstDate
+            if (!timeChosen && date.toEpochDay() != epochDay) {
+                minutes = if (date == LocalDate.now()) LocalTime.now().minuteOfDay else NO_TIME
+            }
+            epochDay = date.toEpochDay()
+        }
+    }
+    LaunchedEffect(startText) { if (startText.isNotEmpty()) onText(startText) }
+
+    val focus = LocalFocusManager.current
+    val hasChanges = when {
+        isNew -> amount.isNotEmpty() || text.isNotBlank()
+        receipt != null -> true // the photo is gone, so closing would mean scanning again
+        else -> amount != centsToInput(existing!!.amountCents) || note != existing.note ||
+            category != existing.category || epochDay != existing.date.toEpochDay() ||
+            minutes != (existing.time?.minuteOfDay ?: NO_TIME)
+    }
+    fun close() {
+        if (hasChanges) dialog = EntryDialog.DISCARD else onClose()
+    }
+
+    fun save(category: Category?) {
+        val cents = parseCents(amount)
+        if (cents == null || category == null) {
+            showErrors = true
+            if (cents != null) focus.clearFocus() // puts the keyboard away, so the categories can be seen
+            return
+        }
+        onSave(
+            Txn(
+                id = existing?.id ?: 0,
+                amountCents = cents,
+                category = category,
+                note = note,
+                date = LocalDate.ofEpochDay(epochDay),
+                time = minutes.takeIf { it != NO_TIME }?.let(::timeAt),
+            ),
+        )
+    }
+
+    // On its side, a phone has no room for both the keyboard and a bar at the bottom.
+    val isShort = LocalConfiguration.current.screenHeightDp < 480
+    val saveLabel = if (isNew && category != null) "Save in ${category.label}" else "Save"
+    PullToClose(asksFirst = hasChanges, onClose = { close() }) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            when {
+                                existing != null -> "Edit entry"
+                                receipt != null -> "Check the bill"
+                                else -> "Add entry"
+                            },
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { close() }) { Icon(painterResource(R.drawable.ic_close), "Close") }
+                    },
+                    actions = {
+                        if (isNew) {
+                            IconButton(onClick = onSpeak) { Icon(painterResource(R.drawable.ic_mic), "Say it") }
+                            IconButton(onClick = onScan) { Icon(painterResource(R.drawable.ic_photo_camera), "Scan a bill") }
+                        }
+                        if (isShort) TextButton(onClick = { save(category) }) { Text("Save") }
+                        if (existing != null) {
+                            IconButton(onClick = { dialog = EntryDialog.DELETE }) {
+                                Icon(painterResource(R.drawable.ic_delete), "Delete entry")
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                    ),
+                )
+            },
+            bottomBar = {
+                // A new entry is saved by tapping its category; the button is for a category already filled in.
+                if (!isShort && (!isNew || category != null)) {
+                    Button(
+                        onClick = { save(category) },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .heightIn(min = 54.dp),
+                    ) { Text(saveLabel) }
+                } else {
+                    Spacer(Modifier.navigationBarsPadding().imePadding())
+                }
+            },
+        ) { padding ->
+            Column(
+                Modifier
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BigAmountField(
+                    text = amount,
+                    onChange = { amount = it; amountTyped = it.isNotEmpty() },
+                    error = if (showErrors && parseCents(amount) == null) "Enter an amount above zero" else null,
+                    startsFocused = isNew && startText.isEmpty(),
+                    onNext = { focus.moveFocus(FocusDirection.Down) },
+                )
+                if (receipt != null) ReceiptNotes(receipt)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { onText(it) },
+                    label = { Text(if (isNew) "What for? You can type “bus 50” here" else "What was it for?") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions { if (isNew) save(category) else focus.clearFocus() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                InOrOut(type) {
+                    chosenType = it
+                    if (chosenCategory?.type != it) chosenCategory = null
+                }
+                CategoryPicker(
+                    ranked = suggestion?.ranked.orEmpty(),
+                    type = type,
+                    selected = category,
+                    title = when {
+                        category != null && !isNew -> category.label
+                        category != null -> "Looks like ${category.label}"
+                        isNew -> "Tap a category to save"
+                        else -> "Which category?"
+                    },
+                    detail = when {
+                        chosenCategory != null ->
+                            "Your choice. It will be remembered for this note.".takeIf { existing == null && note.isNotEmpty() }
+                        category != null -> suggestion?.why
+                        showErrors -> "Choose a category to save this entry"
+                        note.isNotEmpty() && suggestion != null -> "Not sure about this one. The likeliest come first."
+                        else -> null
+                    },
+                    isError = showErrors && category == null,
+                    onPick = {
+                        chosenCategory = it
+                        chosenType = it.type
+                        if (isNew) save(it)
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PickerButton(R.drawable.ic_calendar_today, dayLabel(LocalDate.ofEpochDay(epochDay)), "Change the date") {
+                        dialog = EntryDialog.DATE
+                    }
+                    PickerButton(
+                        R.drawable.ic_schedule,
+                        if (minutes == NO_TIME) "No time" else timeLabel(timeAt(minutes)),
+                        "Change the time",
+                    ) { dialog = EntryDialog.TIME }
+                }
+            }
+        }
+    }
+
+    when (dialog) {
+        EntryDialog.DATE -> PickDate(
+            epochDay = epochDay,
+            onPick = {
+                // The current time only makes sense for something entered as it happens.
+                if (!timeChosen && it != epochDay) minutes = NO_TIME
+                epochDay = it
+                dateChosen = true
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        EntryDialog.TIME -> PickTime(
+            minutes = minutes,
+            onPick = { minutes = it; timeChosen = true; dialog = null },
+            onDismiss = { dialog = null },
+        )
+        EntryDialog.DELETE -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("Delete this entry?") },
+            text = { Text("It will no longer count toward your balance. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = { existing?.let(onDelete) }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Keep") } },
+        )
+        EntryDialog.DISCARD -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("Leave without saving?") },
+            text = { Text("What you entered here will be lost.") },
+            confirmButton = { TextButton(onClick = onClose) { Text("Leave") } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Keep editing") } },
+        )
+        null -> Unit
+    }
+}
+
+private enum class EntryDialog { DATE, TIME, DELETE, DISCARD }
+
+@Composable
+private fun InOrOut(type: TxnType, onChange: (TxnType) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        TxnType.entries.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = type == option,
+                onClick = { onChange(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, TxnType.entries.size, MaterialTheme.shapes.small),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = moneyColors.hero,
+                    activeContentColor = moneyColors.onHero,
+                    activeBorderColor = moneyColors.hero,
+                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+                icon = {},
+            ) { Text(if (option == TxnType.EXPENSE) "Money out" else "Money in") }
+        }
+    }
+}
