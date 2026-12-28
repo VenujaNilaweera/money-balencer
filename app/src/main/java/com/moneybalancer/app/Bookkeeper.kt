@@ -29,6 +29,7 @@ class Bookkeeper(private val app: MoneyApp) {
     private val folder by lazy { BackupFolder(app) }
     // Opening the app and the morning alarm can come at the same moment.
     private val lock = Mutex()
+    private val backupLock = Mutex()
 
     /** Books everything that has come due. Safe to call as often as wanted. */
     suspend fun catchUp(today: LocalDate = LocalDate.now()): List<Txn> = lock.withLock {
@@ -119,11 +120,11 @@ class Bookkeeper(private val app: MoneyApp) {
     )
 
     /** Writes a backup to the chosen folder. Without a folder there is nothing to do. */
-    suspend fun backUp(): Boolean {
+    suspend fun backUp(): Boolean = backupLock.withLock {
         val target = settings.backupFolder ?: return false
         val worked = folder.write(target, everything())
         settings.backupDone(System.currentTimeMillis(), worked)
-        return worked
+        worked
     }
 
     /** Kept inside the app as well, in case an update goes wrong before a folder was chosen. */

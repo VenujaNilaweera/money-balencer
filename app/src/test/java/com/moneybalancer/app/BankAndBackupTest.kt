@@ -26,6 +26,12 @@ class BankAndBackupTest {
         assertEquals("Salary Dec", credited?.place)
     }
 
+    @Test fun `equal payments on one day are told apart by the balance`() {
+        fun bus(balance: String) = "LKR 50.00 debited to Ac No:0010XXXX1234 on 28/12/26 Reason:PICKME Bal:LKR $balance"
+        assertEquals(read(bus("950.00"))?.key, read(bus("950.00") + " ")?.key)
+        assertFalse(read(bus("950.00"))?.key == read(bus("900.00"))?.key)
+    }
+
     @Test fun `everything else is left alone`() {
         listOf(
             "Your OTP is 123456 for purchase of LKR 500.00",

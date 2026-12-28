@@ -56,7 +56,9 @@ fun readBankMessage(text: String, received: LocalDate): BankMessage? {
         if (hour < 24 && m.toInt() < 60) LocalTime.of(hour, m.toInt()) else null
     }
     val name = tidyPlace(place)
-    return BankMessage("$date $time $cents ${if (isMoneyIn) "in" else "out"} $name", cents, isMoneyIn, name, date, time)
+    // Without a clock time, two equal payments on one day differ only in the balance that follows.
+    val moment = time ?: text.filterNot(Char::isWhitespace).hashCode()
+    return BankMessage("$date $moment $cents ${if (isMoneyIn) "in" else "out"} $name", cents, isMoneyIn, name, date, time)
 }
 
 /** "KEELLS SUPER - NUGEGODA LK" reads better as "Keells Super". */

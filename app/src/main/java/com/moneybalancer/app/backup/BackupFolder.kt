@@ -31,9 +31,10 @@ class BackupFolder(private val context: Context) {
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val new = DocumentsContract.createDocument(files, parent, "text/plain", name) ?: throw IOException("No file was made")
             put(new, text)
-            before.filter { it.first == name }.forEach { DocumentsContract.deleteDocument(files, it.second) }
-            before.filter { it.first != name && it.first.startsWith(NAME) }.sortedByDescending { it.first }.drop(KEPT - 1)
-                .forEach { DocumentsContract.deleteDocument(files, it.second) }
+            val (today, older) = before.filter { it.first.startsWith(NAME) }.partition { it.first.startsWith(name.removeSuffix(".txt")) }
+            (today + older.sortedByDescending { it.first }.drop(KEPT - 1)).forEach { DocumentsContract.deleteDocument(files, it.second) }
+            // The phone called it "… (1)" while the earlier one was there. Some folders can't rename, which is fine.
+            if (today.any { it.first == name }) runCatching { DocumentsContract.renameDocument(files, new, name) }
             true
         } catch (e: Exception) {
             Log.w("Backup", "The backup couldn't be written", e)
