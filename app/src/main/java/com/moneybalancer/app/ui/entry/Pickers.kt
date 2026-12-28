@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.moneybalancer.app.ui.feel.feelsTaps
 import java.time.LocalDate
 
 private const val DAY_MS = 86_400_000L
@@ -74,6 +75,7 @@ internal fun PickDate(
         },
     )
     DatePickerDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = { onPick(picker.selectedDateMillis?.div(DAY_MS) ?: epochDay) }) {
@@ -93,6 +95,7 @@ internal fun PickTime(minutes: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit
         is24Hour = false,
     )
     AlertDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = onDismiss,
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(picker) } },
         confirmButton = {

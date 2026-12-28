@@ -2,7 +2,6 @@ package com.moneybalancer.app.ui.analyzer
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +69,7 @@ import com.moneybalancer.app.ui.components.shortDate
 import com.moneybalancer.app.ui.components.tabular
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 import com.moneybalancer.app.ui.theme.colour
 import com.moneybalancer.app.ui.theme.moneyColors
 import java.time.LocalDate
@@ -187,7 +188,7 @@ internal fun LookBackPart(state: UiState, onOpen: (Txn) -> Unit) {
 
     if (isPicking) PickSpan(span, today, onPick = { from = it.from.toEpochDay(); to = it.to.toEpochDay(); time = When.PICKED; isPicking = false }) { isPicking = false }
     opened?.let { category ->
-        ModalBottomSheet(onDismissRequest = { opened = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(modifier = Modifier.feelsTaps(), onDismissRequest = { opened = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             CategoryDetails(state.txns, category, span) { opened = null; onOpen(it) }
         }
     }
@@ -307,6 +308,7 @@ private fun PickSpan(span: Span, today: LocalDate, onPick: (Span) -> Unit, onDis
     )
     val start = picker.selectedStartDateMillis
     DatePickerDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(

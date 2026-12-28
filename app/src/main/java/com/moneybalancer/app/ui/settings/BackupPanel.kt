@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.MoneyActions
 import com.moneybalancer.app.R
@@ -26,6 +27,7 @@ import com.moneybalancer.app.ui.components.dayLabel
 import com.moneybalancer.app.ui.components.timeLabel
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -108,6 +110,7 @@ internal fun BackupPanel(settings: AppSettings, actions: MoneyActions) {
             }
         }
         AlertDialog(
+            modifier = Modifier.feelsTaps(),
             onDismissRequest = { opened = null },
             title = { Text("Backup of ${momentLabel(backup.made)}") },
             text = {
@@ -135,6 +138,7 @@ internal fun BackupPanel(settings: AppSettings, actions: MoneyActions) {
     }
     message?.let { (title, text) ->
         AlertDialog(
+            modifier = Modifier.feelsTaps(),
             onDismissRequest = { message = null }, title = { Text(title) }, text = { Text(text) },
             confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } },
         )

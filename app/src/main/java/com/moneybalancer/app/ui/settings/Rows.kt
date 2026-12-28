@@ -18,6 +18,7 @@ import com.moneybalancer.app.settings.*
 import com.moneybalancer.app.ui.components.*
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 
 @Composable
 internal fun SwitchRow(
@@ -71,6 +72,7 @@ private fun RowContent(
 /** Asks for one of a few choices. */
 @Composable
 internal fun <T> ChoiceDialog(title: String, choices: List<T>, label: (T) -> String, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    modifier = Modifier.feelsTaps(),
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = {

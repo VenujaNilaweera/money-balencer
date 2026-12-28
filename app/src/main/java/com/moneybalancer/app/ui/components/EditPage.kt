@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.R
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 import com.moneybalancer.app.ui.motion.PullToClose
 import com.moneybalancer.app.ui.theme.moneyColors
 
@@ -92,6 +93,7 @@ fun EditPage(
         }
     }
     if (asksDelete && deleteQuestion != null) AlertDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = { asksDelete = false },
         title = { Text("Delete this?") },
         text = { Text(deleteQuestion) },
@@ -101,6 +103,7 @@ fun EditPage(
         dismissButton = { TextButton(onClick = { asksDelete = false }) { Text("Keep") } },
     )
     if (asksLeave) AlertDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = { asksLeave = false },
         title = { Text("Leave without saving?") },
         text = { Text("What you entered here will be lost.") },

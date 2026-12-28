@@ -59,6 +59,7 @@ import com.moneybalancer.app.ui.components.dayLabel
 import com.moneybalancer.app.ui.components.timeLabel
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 import com.moneybalancer.app.ui.motion.PullToClose
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -333,6 +334,7 @@ fun EntryScreen(
             onDismiss = { dialog = null },
         )
         EntryDialog.DELETE -> AlertDialog(
+            modifier = Modifier.feelsTaps(),
             onDismissRequest = { dialog = null },
             title = { Text("Delete this entry?") },
             text = { Text("It will no longer count toward your balance. This can't be undone.") },
@@ -344,6 +346,7 @@ fun EntryScreen(
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Keep") } },
         )
         EntryDialog.DISCARD -> AlertDialog(
+            modifier = Modifier.feelsTaps(),
             onDismissRequest = { dialog = null },
             title = { Text("Leave without saving?") },
             text = { Text("What you entered here will be lost.") },

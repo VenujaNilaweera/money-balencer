@@ -20,6 +20,7 @@ import com.moneybalancer.app.logic.cleanAmountInput
 import com.moneybalancer.app.logic.parseCents
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.feelsTaps
 
 /** Asks for one amount. */
 @Composable
@@ -36,6 +37,7 @@ fun AmountDialog(
     var showError by rememberSaveable { mutableStateOf(false) }
     val feel = LocalFeel.current
     AlertDialog(
+        modifier = Modifier.feelsTaps(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

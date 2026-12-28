@@ -20,6 +20,7 @@ import com.moneybalancer.app.R
 import com.moneybalancer.app.logic.numberWordsToDigits
 import com.moneybalancer.app.ui.components.*
 import com.moneybalancer.app.ui.components.rememberPermission
+import com.moneybalancer.app.ui.feel.feelsTaps
 import com.moneybalancer.app.voice.Speech
 import com.moneybalancer.app.voice.listen
 
@@ -47,7 +48,7 @@ fun VoiceSheet(onText: (String) -> Unit, onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(modifier = Modifier.feelsTaps(), onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

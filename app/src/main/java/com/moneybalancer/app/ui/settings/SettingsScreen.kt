@@ -36,6 +36,7 @@ import com.moneybalancer.app.ui.components.timeLabel
 import com.moneybalancer.app.ui.entry.PickTime
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
+import com.moneybalancer.app.ui.feel.whyStill
 import com.moneybalancer.app.ui.motion.PullToClose
 
 private enum class SettingsDialog { TIME, THEME, FEEL }
@@ -126,7 +127,8 @@ fun SettingsScreen(settings: AppSettings, actions: MoneyActions, onClose: () -> 
                 SectionTitle("Look and feel")
                 Panel {
                     SettingRow(R.drawable.ic_contrast, "Theme", settings.theme.label) { dialog = SettingsDialog.THEME }
-                    SettingRow(R.drawable.ic_mobile_vibrate, "Vibration", settings.feel.label) { dialog = SettingsDialog.FEEL }
+                    val still = if (settings.feel == FeelChoice.OFF) null else whyStill(context)
+                    SettingRow(R.drawable.ic_mobile_vibrate, "Vibration", still ?: settings.feel.label) { dialog = SettingsDialog.FEEL }
                 }
 
                 SectionTitle("About")
