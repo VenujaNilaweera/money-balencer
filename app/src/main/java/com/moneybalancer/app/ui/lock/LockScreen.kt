@@ -31,7 +31,7 @@ fun LockScreen(onUnlock: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Icon(painterResource(R.drawable.ic_lock), contentDescription = null, Modifier.size(48.dp))
+            Icon(painterResource(R.drawable.ic_mark), contentDescription = null, Modifier.size(64.dp))
             Text("Money Balancer is locked", style = MaterialTheme.typography.headlineSmall)
             Button(
                 onClick = check,

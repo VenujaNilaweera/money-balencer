@@ -1,5 +1,8 @@
 package com.moneybalancer.app.ui.components
 
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,12 +17,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.scale
 import com.moneybalancer.app.R
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.model.Category
@@ -116,13 +123,31 @@ private fun LookBadge(look: Look?, category: Category, size: Dp) {
     val scheme = MaterialTheme.colorScheme
     when (look) {
         is Look.Logo -> Circle(look.paper, size) { Symbol(look.picture, look.ink, size, look.share) }
-        is Look.Picture -> Circle(Color.White, size) { Image(painterResource(look.picture), contentDescription = null, Modifier.size(size * 0.66f)) }
+        is Look.Picture -> Circle(Color.White, size) { SmoothPicture(look.picture, size * 0.66f) }
         is Look.Symbol -> Circle(scheme.primaryContainer, size) { Symbol(look.picture, scheme.onPrimaryContainer, size) }
         is Look.Letter -> Circle(look.paper, size) {
             Text(look.letter, Modifier.clearAndSetSemantics {}, color = look.ink, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.SemiBold)
         }
         null -> CategoryTile(category, size = size)
     }
+}
+
+/**
+ * A picture made smaller in steps of half, where every step takes all pixels into account.
+ * In one go, thin lines would break up.
+ */
+internal fun smallPicture(resources: Resources, picture: Int, size: Int): Bitmap {
+    var bitmap = BitmapFactory.decodeResource(resources, picture)
+    while (bitmap.width >= size * 2) bitmap = bitmap.scale(bitmap.width / 2, bitmap.height / 2)
+    return bitmap.scale(size, size)
+}
+
+@Composable
+private fun SmoothPicture(picture: Int, size: Dp) {
+    val resources = LocalContext.current.resources
+    val pixels = with(LocalDensity.current) { size.roundToPx() }
+    val bitmap = remember(picture, pixels) { smallPicture(resources, picture, pixels).asImageBitmap() }
+    Image(bitmap, contentDescription = null, Modifier.size(size))
 }
 
 /** The category's symbol. Amber or red when its limit needs attention, mint otherwise. */

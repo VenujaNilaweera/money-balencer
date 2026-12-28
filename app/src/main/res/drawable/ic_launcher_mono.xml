@@ -1,0 +1,9 @@
+<!-- The same in one colour, for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M32,73V43L54,64L76,43V73" android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M44.5,39.5a9.5,9.5 0,1 0,19 0a9.5,9.5 0,1 0,-19 0Z" android:fillColor="#FFFFFF" />
+</vector>

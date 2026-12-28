@@ -1,5 +1,8 @@
 package com.moneybalancer.app.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,13 +15,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moneybalancer.app.MoneyActions
 import com.moneybalancer.app.R
@@ -28,9 +35,10 @@ import com.moneybalancer.app.ui.components.Panel
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
 import com.moneybalancer.app.ui.theme.moneyColors
+import com.moneybalancer.app.update.Release
+import com.moneybalancer.app.update.UpdateService
 import com.moneybalancer.app.update.UpdateState
 import java.io.File
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Looks for a new version when asked, downloads it, and hands it to Android to install. */
@@ -44,6 +52,21 @@ internal fun UpdatePanel(actions: MoneyActions) {
     fun install(file: File) = scope.launch {
         actions.backUpBeforeUpdate()
         context.startActivity(updater.install(file))
+    }
+    // The progress is shown in a notification. Without the permission it downloads all the same.
+    var waiting by remember { mutableStateOf<Release?>(null) }
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        waiting?.let { UpdateService.start(context, it) }
+        waiting = null
+    }
+    fun download(release: Release) {
+        val mayNotify = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (mayNotify) UpdateService.start(context, release)
+        else {
+            waiting = release
+            askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     val askToInstall = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val now = updater.state.value
@@ -68,20 +91,26 @@ internal fun UpdatePanel(actions: MoneyActions) {
             is UpdateState.Found -> now.release
             is UpdateState.Downloading -> now.release
             is UpdateState.Ready -> now.release
+            is UpdateState.Failed -> now.release ?: return@Panel
             else -> return@Panel
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Version ${release.version} is here", style = MaterialTheme.typography.titleMedium)
             if (release.notes.isNotEmpty()) Text(release.notes, style = MaterialTheme.typography.bodyMedium)
             when (val now = state) {
-                is UpdateState.Found -> MainButton("Download, ${Formatter.formatShortFileSize(context, release.bytes)}", Modifier.fillMaxWidth()) {
-                    downloading?.cancel()
-                    downloading = scope.launch { updater.download(release) }
-                }
+                is UpdateState.Found -> MainButton("Download, ${Formatter.formatShortFileSize(context, release.bytes)}", Modifier.fillMaxWidth()) { download(release) }
+                is UpdateState.Failed -> MainButton("Try again", Modifier.fillMaxWidth()) { download(release) }
                 is UpdateState.Downloading -> {
-                    Text("${now.percent}% downloaded", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (now.isWaiting) "${now.percent}%, waiting for the internet" else "${now.percent}% downloaded",
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall,
+                    )
                     Meter(now.percent / 100f, moneyColors.good)
-                    TextButton(onClick = { downloading?.cancel() }) { Text("Stop") }
+                    Text(
+                        "You can leave the app. It goes on, and a notification shows how far it is.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { UpdateService.stop(context) }) { Text("Stop") }
                 }
                 is UpdateState.Ready -> {
                     MainButton("Install", Modifier.fillMaxWidth()) {
@@ -99,6 +128,3 @@ internal fun UpdatePanel(actions: MoneyActions) {
         }
     }
 }
-
-/** The page may be closed and opened again during a download. */
-private var downloading: Job? = null
