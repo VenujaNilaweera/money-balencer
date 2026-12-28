@@ -52,6 +52,7 @@ import com.moneybalancer.app.Scan
 import com.moneybalancer.app.UiState
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.formatRupees
+import com.moneybalancer.app.logic.quickAdd
 import com.moneybalancer.app.logic.tripName
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Routine
@@ -97,6 +98,7 @@ import com.moneybalancer.app.ui.theme.moneyColors
 import com.moneybalancer.app.ui.voice.VoiceSheet
 import java.io.Serializable
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -135,9 +137,9 @@ fun MoneyAppUi(
     added: Added?,
     settings: AppSettings,
     actions: MoneyActions,
-    /** Opened from the reminder: go straight to a new entry. */
-    addRequested: Boolean,
-    onAddHandled: () -> Unit,
+    /** What it was opened for, such as a new entry from the reminder. */
+    asked: Ask? = null,
+    onAskHandled: () -> Unit = {},
     /** A picture sent here from another app: a bill, or a Koko screenshot. */
     sharedPicture: Uri? = null,
     onPictureHandled: () -> Unit = {},
@@ -165,11 +167,19 @@ fun MoneyAppUi(
             onPictureHandled()
         }
     }
-    LaunchedEffect(addRequested) {
-        if (addRequested) {
-            if (page.kind != Kind.ENTRY) addEntry()
-            onAddHandled()
+    LaunchedEffect(asked) {
+        when (asked) {
+            // An entry that is being typed stays.
+            Ask.Add -> if (page.kind != Kind.ENTRY) addEntry()
+            Ask.Scan -> if (page.kind != Kind.CAMERA) open(Page(Kind.CAMERA, SCAN_KEY))
+            Ask.Speak -> isListening = true
+            Ask.ShowUpdate -> if (page.kind != Kind.SETTINGS) open(Page(Kind.SETTINGS, SETTINGS_KEY))
+            is Ask.Fill -> settings.quickButtons.find { it.name == asked.button }?.let {
+                addEntry(quickAdd(it, LocalDateTime.now(), state.txns).note, it.category)
+            }
+            null -> return@LaunchedEffect
         }
+        onAskHandled()
     }
 
     StretchingPages(page, home = Home) { shown ->

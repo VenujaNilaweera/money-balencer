@@ -1,3 +1,5 @@
+<img src="docs/logo.png" width="96" alt="">
+
 # Money Balancer
 
 An Android app for tracking your own spending, made for one person in Sri Lanka. Type an amount, tap a
@@ -32,6 +34,11 @@ The figures in these pictures are made up.
 - **HNB messages**, if you turn them on: payments the bank texts you about show up with Add and Ignore. What is
   already there isn't counted twice. Codes, adverts, cash withdrawals and refused payments are skipped.
 
+- **Home screen widget** with this month's spending, Scan, Say it and your quick buttons. One tap adds, without
+  opening the app, and offers Undo. Amounts are hidden while the app lock is on. Holding the app's icon shows the same shortcuts.
+
+![The widget](docs/widget.png)
+
 **Payments that come back**
 
 - **Routines:** Wi-Fi, phone, a subscription, the gym, the train season. Each one adds itself on its date and sets the next.
@@ -50,7 +57,8 @@ The figures in these pictures are made up.
 **Looking after itself**
 
 - **Backup** every day to a folder you choose, as a text file you can read. Restore it, or save a table for Excel.
-- **Updates** from Settings: it shows what is new, downloads with a percentage, makes a backup, and installs.
+- **Updates** from Settings: it shows what is new and downloads it in the background, with the progress in a
+  notification. A lost connection goes on where it stopped. It makes a backup before installing.
 - **Daily reminder** around 8 pm, **app lock** with fingerprint, light and dark, and a different vibration for each
   kind of touch, which can be turned down or off.
 
@@ -112,6 +120,7 @@ Everything is under `app/src/main/java/com/moneybalancer/app`.
 | `MoneyViewModel.kt`, `MoneyActions.kt` | Between the screens and the data. |
 | `sorter/` | Works out the category. Start in `CategorySorter.kt`. |
 | `scan/`, `voice/` | Photo to text, speech to text. |
+| `widget/` | The home screen widget and the shortcuts on the icon. |
 | `bank/`, `backup/`, `update/` | HNB's messages, the backup file, new versions from GitHub. |
 | `reminder/`, `lock/`, `settings/` | Notifications, the fingerprint lock, saved choices. |
 | `ui/` | The screens, one folder each. `ui/theme/Theme.kt` holds every colour, shape and text style. |

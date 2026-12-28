@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.moneybalancer.app.MoneyActions
+import com.moneybalancer.app.MoneyApp
 import com.moneybalancer.app.R
 import com.moneybalancer.app.lock.*
 import com.moneybalancer.app.lock.canLock
@@ -128,6 +129,10 @@ fun SettingsScreen(settings: AppSettings, actions: MoneyActions, onClose: () -> 
                 Panel {
                     SettingRow(R.drawable.ic_contrast, "Theme", settings.theme.label) { dialog = SettingsDialog.THEME }
                     val still = if (settings.feel == FeelChoice.OFF) null else whyStill(context)
+                    SettingRow(
+                        R.drawable.ic_widgets, "Home screen widget",
+                        "This month's spending and your quick buttons. Tap to add it, or hold an empty spot on the home screen and pick Widgets.",
+                    ) { (context.applicationContext as MoneyApp).widgets.run { if (canAdd) offer() } }
                     SettingRow(R.drawable.ic_mobile_vibrate, "Vibration", still ?: settings.feel.label) { dialog = SettingsDialog.FEEL }
                 }
 

@@ -10,6 +10,7 @@ import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.sorter.CategorySorter
 import com.moneybalancer.app.sorter.MeaningModel
 import com.moneybalancer.app.update.Updater
+import com.moneybalancer.app.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,7 @@ class MoneyApp : Application() {
 
     val bookkeeper by lazy { Bookkeeper(this) }
     val updater by lazy { Updater(this) }
+    val widgets by lazy { Widgets(this) }
 
     /** Outlives the screens, so a save still finishes if the app is closed right after it. */
     val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -38,5 +40,6 @@ class MoneyApp : Application() {
         super.onCreate()
         scheduleReminder(this, settings)
         scheduleMorning(this)
+        widgets.watch()
     }
 }

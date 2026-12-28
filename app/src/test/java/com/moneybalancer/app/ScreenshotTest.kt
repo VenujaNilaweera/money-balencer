@@ -117,7 +117,7 @@ class ScreenshotTest {
         }
         MoneyTheme {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                MoneyAppUi(state, scan, added = null, app.settings, actions, addRequested = false, onAddHandled = {})
+                MoneyAppUi(state, scan, added = null, app.settings, actions)
             }
         }
     }

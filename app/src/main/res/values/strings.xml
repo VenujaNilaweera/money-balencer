@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Money Balancer</string>
+    <string name="widget_about">What this month has cost, and one-tap buttons to add more</string>
 </resources>

@@ -1,0 +1,10 @@
+<resources>
+    <color name="widget_paper">#1F2422</color>
+    <color name="widget_ink">#E8ECEA</color>
+    <color name="widget_quiet">#ABB5B0</color>
+    <color name="widget_tile">#234438</color>
+    <color name="widget_on_tile">#C3EAD6</color>
+    <color name="widget_action">#D97435</color>
+    <color name="widget_on_action">#1B0E06</color>
+    <color name="widget_press">#33E8ECEA</color>
+</resources>

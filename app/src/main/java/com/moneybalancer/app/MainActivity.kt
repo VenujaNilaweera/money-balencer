@@ -1,5 +1,7 @@
 package com.moneybalancer.app
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -22,25 +24,40 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.moneybalancer.app.settings.ThemeChoice
+import com.moneybalancer.app.ui.Ask
 import com.moneybalancer.app.ui.MoneyAppUi
 import com.moneybalancer.app.ui.feel.Feel
 import com.moneybalancer.app.ui.feel.FeelsTouch
 import com.moneybalancer.app.ui.lock.LockScreen
 import com.moneybalancer.app.ui.theme.MoneyTheme
+import com.moneybalancer.app.update.UpdateService
+import com.moneybalancer.app.update.UpdateState
+import com.moneybalancer.app.widget.offerShortcuts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A FragmentActivity because the fingerprint prompt needs one. */
 class MainActivity : FragmentActivity() {
     private val model: MoneyViewModel by viewModels()
     private val app get() = application as MoneyApp
-    private var addRequested by mutableStateOf(false)
+    private var asked by mutableStateOf<Ask?>(null)
     private var sharedPicture by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) take(intent)
+        lifecycleScope.launch(Dispatchers.IO) {
+            offerShortcuts(this@MainActivity)
+            // Some phones end the app when it is swiped away, and the download with it.
+            val unfinished = app.updater.takeIf { it.state.value == UpdateState.Idle }?.interrupted() ?: return@launch
+            withContext(Dispatchers.Main) { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) UpdateService.start(app, unfinished) }
+        }
         setContent {
             val settings = app.settings
             val isDark = when (settings.theme) {
@@ -82,8 +99,8 @@ class MainActivity : FragmentActivity() {
                 added = added,
                 settings = app.settings,
                 actions = model,
-                addRequested = addRequested,
-                onAddHandled = { addRequested = false },
+                asked = asked,
+                onAskHandled = { asked = null },
                 sharedPicture = sharedPicture,
                 onPictureHandled = { sharedPicture = null },
             )
@@ -96,10 +113,26 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun take(intent: Intent) {
+        // Reopened from the list of recent apps, the same thing would be asked for again.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (intent.action) {
-            ADD_ENTRY -> addRequested = true
-            // Reopened from the list of recent apps, the same picture would come in again.
-            Intent.ACTION_SEND -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) sharedPicture = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
+            ADD_ENTRY -> asked = Ask.Add
+            SCAN -> asked = Ask.Scan
+            SPEAK -> asked = Ask.Speak
+            FILL -> asked = Ask.Fill(intent.getStringExtra("about").orEmpty())
+            SHOW_UPDATE -> asked = Ask.ShowUpdate
+            INSTALL_UPDATE -> lifecycleScope.launch { installUpdate() }
+            Intent.ACTION_SEND -> sharedPicture = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
+        }
+    }
+
+    /** From the notification that the download is done. Android asks about unknown apps itself if it has to. */
+    private suspend fun installUpdate() {
+        val ready = app.updater.state.value as? UpdateState.Ready
+        if (ready == null) asked = Ask.ShowUpdate
+        else {
+            app.bookkeeper.backUpBeforeUpdate()
+            startActivity(app.updater.install(ready.file))
         }
     }
 
@@ -112,9 +145,24 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) app.lock.onLeave()
+        // The quick buttons or the lock may have been changed.
+        app.writeScope.launch { app.widgets.draw() }
     }
 
     companion object {
         const val ADD_ENTRY = "com.moneybalancer.app.ADD_ENTRY"
+        const val SCAN = "com.moneybalancer.app.SCAN"
+        const val SPEAK = "com.moneybalancer.app.SPEAK"
+        const val FILL = "com.moneybalancer.app.FILL"
+        const val SHOW_UPDATE = "com.moneybalancer.app.SHOW_UPDATE"
+        const val INSTALL_UPDATE = "com.moneybalancer.app.INSTALL_UPDATE"
+
+        fun intent(context: Context, action: String, about: String = ""): Intent = Intent(context, MainActivity::class.java)
+            .setAction(action).putExtra("about", about).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Opens the app for one of the actions above, from a notification or the widget. */
+        fun opening(context: Context, action: String, about: String = ""): PendingIntent = PendingIntent.getActivity(
+            context, (action + about).hashCode(), intent(context, action, about), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }
