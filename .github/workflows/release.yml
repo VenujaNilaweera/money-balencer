@@ -1,0 +1,69 @@
+# Every push to main becomes a new version, which the app finds under Settings, "Check for updates".
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the release
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.repository == 'VenujaNilaweera/money-balencer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the list of changes needs the history
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Test
+        run: ./gradlew testDebugUnitTest
+
+      - name: Unpack the signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          test -n "$SIGNING_KEY" || { echo "::error::The SIGNING_KEY secret is missing"; exit 1; }
+          echo "$SIGNING_KEY" | base64 -d | tar xz
+
+      - name: Build
+        run: ./gradlew assembleRelease -Pbuild="$BUILD"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf release-key
+
+      - name: Check the signature
+        run: |
+          # An app signed with another key can't be installed over the one on the phone.
+          expected=e711f1cb6aa9333dfc3206345a25449e2257c1fb254a0a54c45309e102875c68
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in app/build/outputs/apk/release/*.apk; do
+            "$signer" verify --print-certs "$apk" | grep -q "SHA-256 digest: $expected" || { echo "::error::$apk has the wrong signature"; exit 1; }
+          done
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)\.$build"/\1/p' app/build.gradle.kts).$BUILD
+          mkdir out
+          for abi in arm64-v8a armeabi-v7a; do
+            cp app/build/outputs/apk/release/app-$abi-release.apk out/money-balancer-$version-$abi.apk
+          done
+          before=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          git log --no-merges --reverse --format='- %s' ${before:+"$before"..HEAD} | tail -20 > notes.txt
+          gh release create "v$version" out/*.apk --title "Money Balancer $version" --notes-file notes.txt --target "$GITHUB_SHA"

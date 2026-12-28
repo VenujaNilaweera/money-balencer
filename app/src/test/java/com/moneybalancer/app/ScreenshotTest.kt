@@ -4,27 +4,37 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.buildMonthReport
+import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Category.*
+import com.moneybalancer.app.model.KokoRound
+import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.ui.MoneyAppUi
 import com.moneybalancer.app.ui.lock.LockScreen
 import com.moneybalancer.app.ui.scan.CameraScreen
@@ -54,7 +64,7 @@ class ScreenshotTest {
         txn(12_000.0, STARTING_BALANCE, "", 40, null),
         txn(18_400.0, FOOD, "Meals", 33, "12:00"),
         txn(25_000.0, ALLOWANCE, "From home", 12, "09:00"),
-        txn(7_500.0, RENT, "Boarding", 11, "10:00"),
+        txn(7_500.0, BILLS, "Boarding", 11, "10:00"),
         txn(1_450.0, EDUCATION, "Lab manual", 6, "14:20"),
         txn(2_640.0, GROCERIES, "Keells", 3, "18:42"),
         txn(1_190.0, PHONE, "Dialog data card", 3, "08:05"),
@@ -70,22 +80,39 @@ class ScreenshotTest {
         UiState(it, buildMonthReport(list, if (list.isEmpty()) emptyList() else budgets, it, today), list)
     }
 
+    private val routines = listOf(
+        Routine(1, "Wi-Fi", 2_990_00, BILLS, today.plusDays(2)),
+        Routine(2, "Claude", 6_100_00, BILLS, today.plusDays(9)),
+        Routine(3, "Train season", 1_850_00, TRANSPORT, today.plusDays(4)),
+    )
+    private val rounds = listOf(1, 2, 3).map {
+        KokoRound(it.toLong(), 7, "Nolimit", SHOPPING, it, 3_000_00, today.plusMonths(it - 1L).minusDays(3), it == 1)
+    }
+
+    private fun full() = state().copy(
+        routines = routines, rounds = rounds,
+        inbox = listOf(BankMessage("k", 1_250_00, false, "KEELLS SUPER", today, LocalTime.of(18, 5))),
+    )
+
     @Composable private fun App(state: UiState, scan: Scan = Scan.None) {
         val app = ApplicationProvider.getApplicationContext<MoneyApp>()
+        val model = remember { MoneyViewModel(app, SavedStateHandle()) }
+        val actions = remember {
+            object : MoneyActions by model {
+                override suspend fun suggest(note: String, type: TxnType?, receipt: Receipt?) =
+                    if (receipt != null) app.sorter.suggestForBill(receipt.shop, receipt.allText.lines(), state.txns)
+                    else app.sorter.suggest(note, type, state.txns)
+            }
+        }
         MoneyTheme {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                MoneyAppUi(
-                    state = state, scan = scan, added = null, settings = app.settings,
-                    suggest = { note, type, receipt ->
-                        if (receipt != null) app.sorter.suggestForBill(receipt.shop, receipt.allText.lines(), state.txns)
-                        else app.sorter.suggest(note, type, state.txns)
-                    },
-                    photoFile = { File("") }, addRequested = false, onAddHandled = {}, onPhoto = {}, onEndScan = {},
-                    onAddedSeen = {}, onMonth = {}, onSave = {}, onDelete = {}, onSetBudget = { _, _ -> },
-                )
+                MoneyAppUi(state, scan, added = null, app.settings, actions, addRequested = false, onAddHandled = {})
             }
         }
     }
+
+    private fun tab(name: String) = rule.onNode(hasContentDescription(name) and isSelectable()).performClick()
+    private val list get() = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
 
     private fun waitFor(text: String) = rule.waitUntil(30_000) {
         rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -94,10 +121,14 @@ class ScreenshotTest {
     private fun shoot(name: String) = rule.onRoot().captureRoboImage("build/screens/$name.png")
 
     private fun allTabs(prefix: String) {
-        rule.setContent { App(state()) }
+        rule.setContent { App(full()) }
         shoot("$prefix-home")
-        rule.onNodeWithText("Budgets").performClick(); shoot("$prefix-budgets")
-        rule.onNodeWithText("Summary").performClick(); shoot("$prefix-summary")
+        tab("Routines"); shoot("$prefix-routines")
+        tab("Analyzer"); shoot("$prefix-analyzer")
+        rule.onNodeWithContentDescription("Groceries, ", substring = true).performClick(); shoot("$prefix-analyzer-tapped")
+        list.performTouchInput { swipeUp() }; shoot("$prefix-analyzer-2")
+        rule.onNodeWithText("Plan ahead").performClick(); shoot("$prefix-plan")
+        tab("Budgets"); shoot("$prefix-budgets")
     }
 
     @Test fun light() = allTabs("light")
@@ -106,17 +137,27 @@ class ScreenshotTest {
 
     @Test @Config(fontScale = 1.6f, qualifiers = "w360dp-h740dp-xhdpi") fun smallPhoneBigText() = allTabs("big")
 
+    /** Someone who notes spending only, which is the usual way. */
+    @Test fun spendingOnly() {
+        val spending = txns.filter { it.category.type == TxnType.EXPENSE } + txn(9_200.0, FOOD, "Meals", 57, "12:00")
+        rule.setContent { App(state(spending)) }
+        shoot("spending-home")
+        list.performTouchInput { swipeUp() }; shoot("spending-home-2")
+        tab("Analyzer"); rule.onNodeWithText("Plan ahead").performClick(); shoot("spending-plan")
+        repeat(2) { rule.onRoot().performTouchInput { swipeUp() } }; shoot("spending-plan-2")
+        tab("Budgets"); shoot("spending-budgets")
+    }
+
     @Test fun empty() { rule.setContent { App(state(emptyList())) }; shoot("empty-home") }
 
     @Test fun pastMonth() {
         rule.setContent { App(YearMonth.now().minusMonths(1).let { UiState(it, buildMonthReport(txns, budgets, it, today), txns) }) }
         shoot("past-home")
-        rule.onNodeWithText("Summary").performClick(); shoot("past-summary")
     }
 
     @Test fun newEntry() {
         rule.setContent { App(state()) }
-        rule.onNodeWithText("Add entry").performClick()
+        rule.onNodeWithContentDescription("Add entry").performClick()
         shoot("add-empty")
         rule.onNodeWithContentDescription("Amount in rupees").performTextInput("1450")
         shoot("add-amount")
@@ -127,7 +168,7 @@ class ScreenshotTest {
 
     @Test fun edit() {
         rule.setContent { App(state()) }
-        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Bus to campus"))
+        list.performScrollToNode(hasText("Bus to campus"))
         rule.onNodeWithText("Bus to campus").performClick()
         shoot("edit")
     }
@@ -135,7 +176,7 @@ class ScreenshotTest {
     /** Frames of a tile stretching into its page, then of a finger pulling the page back down. */
     @Test fun stretching() {
         rule.setContent { App(state()) }
-        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Bus to campus"))
+        list.performScrollToNode(hasText("Bus to campus"))
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Bus to campus").performClick()
@@ -152,10 +193,33 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = true
     }
 
+    /** Halfway between two tabs, where the pill is stretched. */
+    @Test fun barMidway() {
+        rule.setContent { App(full()) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(Offset(width * 0.9f, height * 0.6f)) }
+        repeat(5) { rule.onRoot().performTouchInput { moveBy(Offset(-width * 0.1f, 0f)) }; rule.mainClock.advanceTimeBy(32) }
+        shoot("bar-midway")
+        rule.onRoot().performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+    }
+
+    @Test fun routineAndKoko() {
+        rule.setContent { App(full()) }
+        tab("Routines")
+        rule.onNodeWithText("Wi-Fi").performClick(); shoot("routine")
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.onNodeWithText("Nolimit").performClick(); shoot("koko")
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.onNodeWithText("Add a Koko buy").performClick(); shoot("koko-new")
+    }
+
     @Test fun settingsLight() {
         rule.setContent { App(state()) }
         rule.onNodeWithContentDescription("Settings").performClick()
         shoot("settings")
+        rule.onNodeWithText("Restore a backup").performScrollTo(); shoot("settings-2")
     }
 
     @Test @Config(qualifiers = "+night") fun settingsAndAddDark() {
@@ -163,7 +227,7 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("Settings").performClick()
         shoot("settings-dark")
         rule.onNodeWithContentDescription("Back").performClick()
-        rule.onNodeWithText("Add entry").performClick()
+        rule.onNodeWithContentDescription("Add entry").performClick()
         shoot("add-dark")
     }
 
@@ -172,7 +236,7 @@ class ScreenshotTest {
     @Test fun cameraPermission() { rule.setContent { MoneyTheme { CameraScreen({ File("") }, {}, {}) } }; shoot("camera-ask") }
 
     private val bill = Receipt(
-        1_400_00, "NET TOTAL 1,400.00", true, today.minusDays(1), LocalTime.of(18, 42), "Cargills Food City", "",
+        1_400_00, "NET TOTAL 1,400.00", true, true, today.minusDays(1), LocalTime.of(18, 42), "Cargills Food City", "",
     )
 
     @Test fun scanned() { rule.setContent { App(state(), Scan.Read(bill)) }; waitFor("usually Groceries"); shoot("scan-good") }

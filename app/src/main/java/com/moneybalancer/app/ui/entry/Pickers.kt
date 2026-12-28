@@ -58,9 +58,14 @@ internal fun PickerButton(icon: Int, value: String, action: String, onClick: () 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PickDate(epochDay: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+internal fun PickDate(
+    epochDay: Long,
+    onPick: (Long) -> Unit,
+    onDismiss: () -> Unit,
+    /** Entries are for what already happened, so the default is today. */
+    lastDay: Long = maxOf(LocalDate.now().toEpochDay(), epochDay),
+) {
     // The picker works in UTC midnights, which map directly to epoch days.
-    val lastDay = maxOf(LocalDate.now().toEpochDay(), epochDay)
     val picker = rememberDatePickerState(
         initialSelectedDateMillis = epochDay * DAY_MS,
         selectableDates = object : SelectableDates {

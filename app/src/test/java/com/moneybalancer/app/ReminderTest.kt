@@ -19,6 +19,6 @@ class ReminderTest {
 
     @Test fun saysWhatIsNotedSoFar() {
         assertEquals("What did you spend today?", reminderText(0).first)
-        assertEquals("Rs. 492.50 noted so far. Tap to add more.", reminderText(492_50).second)
+        assertEquals("Rs.\u00A0492.50 noted so far. Tap to add more.", reminderText(492_50).second)
     }
 }

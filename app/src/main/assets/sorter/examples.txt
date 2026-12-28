@@ -201,6 +201,44 @@ FOOD	burgr king
 FOOD	breakfst
 FOOD	late night maggi
 FOOD	cutlets
+FOOD	kema
+FOOD	kema ganna
+FOOD	kema gatta
+FOOD	kema kewa
+FOOD	kemata
+FOOD	dawal kema
+FOOD	dawal kema gatta
+FOOD	re kema
+FOOD	rae kema gatta
+FOOD	ude kema
+FOOD	udeta kewa
+FOOD	bath packet ekak
+FOOD	bath eka
+FOOD	bath kewa
+FOOD	bath gatta
+FOOD	bath parcel
+FOOD	kade kema
+FOOD	the biwwa
+FOOD	the ekak
+FOOD	tea ekakui banis ekakui
+FOOD	kottu ekak kewa
+FOOD	kottu gatta
+FOOD	indi appa
+FOOD	idiyappa gatta
+FOOD	appa kewa
+FOOD	pol roti kewa
+FOOD	paan gatta kanna
+FOOD	wade kewa
+FOOD	rolls kewa
+FOOD	bima ekak
+FOOD	bonna gatta
+FOOD	juice ekak biwwa
+FOOD	ice cream kewa
+FOOD	yaluwo ekka kewa
+FOOD	hotel eken kewa
+FOOD	pizza kewa
+FOOD	badagini nisa kewa
+FOOD	seeni sambol banis
 GROCERIES	rice 5kg
 GROCERIES	samba rice
 GROCERIES	red rice
@@ -351,6 +389,27 @@ GROCERIES	spices
 GROCERIES	yoghurt pack
 GROCERIES	cornflakes
 GROCERIES	fish from market
+GROCERIES	badu gatta
+GROCERIES	badu ganna
+GROCERIES	kade badu
+GROCERIES	kadeta giya badu ganna
+GROCERIES	elawalu gatta
+GROCERIES	elawalu
+GROCERIES	palathuru gatta
+GROCERIES	haal gatta
+GROCERIES	haal kilo 5
+GROCERIES	seeni gatta
+GROCERIES	biththara gatta
+GROCERIES	kiri piti gatta
+GROCERIES	malu gatta
+GROCERIES	kukul mas gatta
+GROCERIES	saban gatta
+GROCERIES	pol gatta
+GROCERIES	lunu gatta
+GROCERIES	thel gatta
+GROCERIES	gedarata badu
+GROCERIES	keells eken gatta
+GROCERIES	polen gatta
 TRANSPORT	bus
 TRANSPORT	bus fare
 TRANSPORT	bus ticket
@@ -457,42 +516,36 @@ TRANSPORT	petrl
 TRANSPORT	office transport
 TRANSPORT	flight to jaffna
 TRANSPORT	octane 92
-RENT	rent
-RENT	room rent
-RENT	house rent
-RENT	boarding
-RENT	boarding fee
-RENT	boarding place
-RENT	bodima
-RENT	annex
-RENT	annex rent
-RENT	apartment
-RENT	hostel fee
-RENT	hostel
-RENT	dorm
-RENT	key money
-RENT	advance for room
-RENT	rent deposit
-RENT	landlord
-RENT	paid the landlord
-RENT	aunty at boarding
-RENT	lodging
-RENT	accommodation
-RENT	shared house
-RENT	flat share
-RENT	lease
-RENT	january rent
-RENT	half month rent
-RENT	room booking for semester
-RENT	boarding house
-RENT	apartment rent
-RENT	housing deposit
-RENT	annex advance
-RENT	landlord january
-RENT	house deposit
-RENT	dorm payment
-RENT	monthly accommodation
-RENT	rooom rent
+TRANSPORT	bus eke giya
+TRANSPORT	bus eka
+TRANSPORT	bus ekata
+TRANSPORT	bus gasthuwa
+TRANSPORT	bus salli
+TRANSPORT	bus to office
+TRANSPORT	bus home
+TRANSPORT	gedara giya bus eke
+TRANSPORT	gedara yanna
+TRANSPORT	office yanna
+TRANSPORT	office giya
+TRANSPORT	wedata giya
+TRANSPORT	kochchiye giya
+TRANSPORT	train season eka
+TRANSPORT	season eka gatta
+TRANSPORT	petrol gahuwa
+TRANSPORT	petrol gahanna
+TRANSPORT	petrol daanna
+TRANSPORT	bike ekata petrol
+TRANSPORT	bike eka haduwa
+TRANSPORT	bike eka service kala
+TRANSPORT	tuk eke giya
+TRANSPORT	wheel eke giya
+TRANSPORT	pickme eken giya
+TRANSPORT	uber eken giya
+TRANSPORT	gamata giya
+TRANSPORT	gaman viyadam
+TRANSPORT	tyre eka maru kala
+TRANSPORT	parking salli
+TRANSPORT	expressway toll
 BILLS	electricity
 BILLS	electricity bill
 BILLS	light bill
@@ -543,6 +596,26 @@ BILLS	fibre connection
 BILLS	garbage fee
 BILLS	router monthly
 BILLS	solar loan instalment
+BILLS	rent
+BILLS	house rent
+BILLS	room rent
+BILLS	claude
+BILLS	claude subscription
+BILLS	chatgpt plus
+BILLS	google one storage
+BILLS	icloud storage
+BILLS	monthly subscription
+BILLS	current bill eka gewwa
+BILLS	light bill gewwa
+BILLS	wathura bill eka
+BILLS	wifi bill gewwa
+BILLS	gas cylinder ekak gatta
+BILLS	wifi eka gewwa
+BILLS	loan eka gewwa
+BILLS	bill eka gewwa
+BILLS	internet eka gewwa
+BILLS	card eka gewwa
+BILLS	geval kuliya
 PHONE	reload
 PHONE	phone reload
 PHONE	dialog reload
@@ -589,6 +662,16 @@ PHONE	prepaid card
 PHONE	hutch 344
 PHONE	airtel recharge
 PHONE	relod
+PHONE	reload eka
+PHONE	reload kala
+PHONE	reload ekak damma
+PHONE	phone eka reload kala
+PHONE	data gatta
+PHONE	data card ekak gatta
+PHONE	data damma
+PHONE	phone bill eka gewwa
+PHONE	sim ekak gatta
+PHONE	dialog bill eka
 EDUCATION	books
 EDUCATION	textbook
 EDUCATION	exercise books
@@ -706,6 +789,18 @@ EDUCATION	resistors and breadboard
 EDUCATION	convocation cloak
 EDUCATION	highlightr
 EDUCATION	class fees
+EDUCATION	poth gatta
+EDUCATION	pothak gatta
+EDUCATION	pen gatta
+EDUCATION	class fees gewwa
+EDUCATION	class salli
+EDUCATION	panthi gasthu
+EDUCATION	campus fees gewwa
+EDUCATION	exam gasthu
+EDUCATION	print gahuwa
+EDUCATION	photocopy gahuwa
+EDUCATION	tute gatta
+EDUCATION	assignment eka print kala
 HEALTH	medicine
 HEALTH	tablets
 HEALTH	panadol
@@ -795,6 +890,21 @@ HEALTH	asthma inhaler
 HEALTH	tooth filling
 HEALTH	channelling
 HEALTH	samahan
+HEALTH	beheth
+HEALTH	beheth gatta
+HEALTH	beheth ganna
+HEALTH	dosthara gawata giya
+HEALTH	doctor ta pennuwa
+HEALTH	channel kala
+HEALTH	ispirithale giya
+HEALTH	hospital giya
+HEALTH	dath dosthara
+HEALTH	gym eka
+HEALTH	gym eka gewwa
+HEALTH	gym salli
+HEALTH	gym ekata giya
+HEALTH	protein gatta
+HEALTH	leda una beheth
 SHOPPING	clothes
 SHOPPING	t shirt
 SHOPPING	tshirt
@@ -951,6 +1061,21 @@ SHOPPING	usb cable
 SHOPPING	mouse and keyboard
 SHOPPING	birthday present for amma
 SHOPPING	cushion cover
+SHOPPING	andum gatta
+SHOPPING	anduma
+SHOPPING	shirt ekak gatta
+SHOPPING	kalisamak gatta
+SHOPPING	sapaththu gatta
+SHOPPING	sereppu gatta
+SHOPPING	bag ekak gatta
+SHOPPING	thaaga
+SHOPPING	thagga gatta
+SHOPPING	thagi gatta
+SHOPPING	konde kapuwa
+SHOPPING	daraz eken gatta
+SHOPPING	phone ekak gatta
+SHOPPING	charger ekak gatta
+SHOPPING	koko eken gatta
 FUN	movie
 FUN	movie ticket
 FUN	cinema
@@ -1071,6 +1196,16 @@ FUN	hiking gear
 FUN	cricket match tickets
 FUN	lanka comic con
 FUN	board games
+FUN	film ekak baluwa
+FUN	film balanna giya
+FUN	trip giya
+FUN	trip ekak giya
+FUN	yaluwo ekka trip
+FUN	party eka
+FUN	match balanna giya
+FUN	muhuda giya
+FUN	game ekak gatta
+FUN	bona party
 ALLOWANCE	allowance
 ALLOWANCE	monthly allowance
 ALLOWANCE	pocket money
@@ -1105,6 +1240,13 @@ ALLOWANCE	mahapola instalment
 ALLOWANCE	from parents
 ALLOWANCE	scholarship payment
 ALLOWANCE	transfer from home
+ALLOWANCE	gedarin salli
+ALLOWANCE	gedarin dunna
+ALLOWANCE	amma salli dunna
+ALLOWANCE	thaththa salli dunna
+ALLOWANCE	ammagen salli
+ALLOWANCE	thaththa dunna
+ALLOWANCE	salli dunna gedarin
 SALARY	salary
 SALARY	wages
 SALARY	pay
@@ -1142,6 +1284,13 @@ SALARY	freelancing payment
 SALARY	november wages
 SALARY	stipend from company
 SALARY	overtime pay
+SALARY	padiya
+SALARY	padiya awa
+SALARY	pagara awa
+SALARY	salary eka awa
+SALARY	wede salli
+SALARY	pay eka awa
+SALARY	ot salli
 GIFT	birthday money
 GIFT	birthday money from uncle
 GIFT	gift from aunt
@@ -1161,6 +1310,11 @@ GIFT	birthday cash from aunty
 GIFT	avurudu money
 GIFT	christmas gift money
 GIFT	gift from akka
+GIFT	thaagi salli
+GIFT	upandinayata salli
+GIFT	upandinayata hambuna
+GIFT	avurudu salli
+GIFT	nanda salli dunna
 OTHER_INCOME	refund
 OTHER_INCOME	got a refund
 OTHER_INCOME	daraz refund
@@ -1193,6 +1347,13 @@ OTHER_INCOME	sold old phone
 OTHER_INCOME	tax refund
 OTHER_INCOME	cashback offer
 OTHER_INCOME	friend paid me back
+OTHER_INCOME	naya aapasu dunna
+OTHER_INCOME	dunna salli aapasu
+OTHER_INCOME	salli aapasu awa
+OTHER_INCOME	naya dunna eka awa
+OTHER_INCOME	refund eka awa
+OTHER_INCOME	phone eka wikka
+OTHER_INCOME	bike eka wikka
 STARTING_BALANCE	starting balance
 STARTING_BALANCE	opening balance
 STARTING_BALANCE	money i have now

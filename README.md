@@ -1,33 +1,66 @@
 # Money Balancer
 
-An Android app for tracking your own spending, made for a student in Sri Lanka. Type an amount, tap a
-category, done. It also reads bills from a photo, listens to spoken entries, and works out the category
-by itself. Everything stays on the phone: no login, and the app has no internet permission.
+An Android app for tracking your own spending, made for one person in Sri Lanka. Type an amount, tap a
+category, done. It also reads bills from a photo, listens to spoken entries, adds regular payments by itself
+and works out the category. Everything stays on the phone: no login, no account. It goes online only when you
+press "Check for updates".
 
-| Home | Add | Scan | Budgets | Settings | Dark |
-|---|---|---|---|---|---|
-| ![Home](docs/light-home.png) | ![Add](docs/add-typed.png) | ![Scan](docs/scan-good.png) | ![Budgets](docs/light-budgets.png) | ![Settings](docs/settings.png) | ![Dark](docs/dark-summary.png) |
+| Home | Routines | Analyzer | Plan ahead | Budgets |
+|---|---|---|---|---|
+| ![Home](docs/light-home.png) | ![Routines](docs/light-routines.png) | ![Analyzer](docs/light-analyzer.png) | ![Plan ahead](docs/light-plan.png) | ![Budgets](docs/light-budgets.png) |
+
+| Add | Koko | Settings | Dark home | Dark analyzer |
+|---|---|---|---|---|
+| ![Add](docs/add-typed.png) | ![Koko](docs/koko.png) | ![Settings](docs/settings.png) | ![Dark home](docs/dark-home.png) | ![Dark analyzer](docs/dark-analyzer.png) |
+
+![A scanned bill](docs/scan-good.png)
 
 The figures in these pictures are made up.
 
 ## What it does
 
-- **Add in two steps.** "Add entry" opens on the number pad. Type the amount and tap a category: it is
-  saved, with an Undo. Or type it all on one line, such as `bus 50` or `lunch 400 yesterday`.
-- **Scan a bill.** Reads the amount, date, time and shop from a photo, then lets you check them.
+**Adding**
+
+- **Add in two steps.** The orange button opens the number pad. Type the amount and tap a category: it is
+  saved, with an Undo. Or type it all on one line, such as `bus 50` or `kema 400 yesterday`. Singlish works.
+- **Quick buttons** for what you buy often (Bus, Petrol, Gym, or your own). One tap adds it with the last amount.
+- **Knows your trips.** Transport on a weekday morning is "Bus to office", in the evening "Bus home". It learns
+  your real times, and offers the trips you forgot at the end of the day.
+- **Scan a bill.** Reads the amount, date and time, and sums the bill up in one line, such as "Breakfast at
+  Lagoon View Family Restaurant". You check it before it is saved.
 - **Say it.** "Three hundred and fifty for lunch."
-- **Sorts by meaning.** Says why it chose a category, and remembers when you change it.
-- **What is left for today**, from the money you have and the days it has to last.
-- **Monthly limits** for each category, and a monthly summary.
-- **Daily reminder** around 8 pm. Change the time or turn it off in Settings.
-- **App lock** with fingerprint, or the phone's own PIN.
-- **Pages stretch out of the tile you tap.** Pull a page down with a finger to put it back. Swipe sideways
-  between Home, Budgets and Summary.
+- **HNB messages**, if you turn them on: payments the bank texts you about show up with Add and Ignore. What is
+  already there isn't counted twice. Codes, adverts, cash withdrawals and refused payments are skipped.
+
+**Payments that come back**
+
+- **Routines:** Wi-Fi, phone, a subscription, the train season. Each one adds itself on its date and sets the next.
+- **Koko:** the full price once, and each of the three rounds comes off only on its own date.
+- What is still to come this month is already kept out of what is "left for today".
+
+**Seeing and planning**
+
+- **What the month has cost so far**, today, on an average day, and against the same day last month. Income is
+  optional: add the money you have and Home also says what is left for today.
+- **Look back:** any dates, any mix of categories, as bubbles, bars and months, with a few plain findings.
+- **Plan ahead:** next month's income, fixed payments and usual amounts. Change them, then use them as limits.
+- **Monthly limits** marked OK, Close or Over.
+
+**Looking after itself**
+
+- **Backup** every day to a folder you choose, as a text file you can read. Restore it, or save a table for Excel.
+- **Updates** from Settings: it shows what is new, downloads with a percentage, makes a backup, and installs.
+- **Daily reminder** around 8 pm, **app lock** with fingerprint, light and dark, and a different vibration for each
+  kind of touch, which can be turned down or off.
 
 ## Install
 
-Build it (below), or use a ready APK: `arm64-v8a` for almost every phone since 2017, including the Redmi
-Note 11. Open the file on the phone and allow "Install unknown apps" when Android asks. Android 8 or later.
+Take the newest file from [Releases](https://github.com/VenujaNilaweera/money-balencer/releases): `arm64-v8a` for
+almost every phone since 2017, including the Redmi Note 11. Open it on the phone and allow "Install unknown apps"
+when Android asks. Android 8 or later. After that, use Settings, "Check for updates".
+
+Android is careful with apps from outside the Play Store that ask to read messages. If it blocks the HNB switch, open
+the app's info page, tap the three dots and choose "Allow restricted settings". Play Protect may also ask for a scan.
 
 On Xiaomi, Redmi and Poco phones, turn on **Autostart** for the app, or MIUI may stop the reminder.
 Settings in the app has a shortcut.
@@ -44,10 +77,18 @@ Open the folder in Android Studio and press Run, or:
 Android Studio writes the location of the SDK to `local.properties`. Without Studio, create that file with
 one line, `sdk.dir=C\:\\path\\to\\Sdk`. Java 17 or later is needed.
 
+### Releasing: push to `main`
+
+`.github/workflows/release.yml` runs on every push to `main` that changes more than documentation. It runs the tests,
+builds, signs, checks the signature, and publishes a release. The app finds it under "Check for updates".
+
+- The version is `1.1.` and the number of the run. For a bigger step, change `1.1` in `app/build.gradle.kts`.
+- "What's new" in the app is the list of commit titles since the last release, so write them for a reader.
+
 ### Signing
 
 An update installs over the old app only when both are signed with the same key. The release key is **not in
-this repository**. Put its two files here before building a release:
+this repository**. GitHub has it as the secret `SIGNING_KEY`. To build a release on a computer, put its two files here:
 
 ```
 release-key/money-balancer.jks
@@ -55,8 +96,7 @@ release-key/keystore.properties
 ```
 
 Keep a copy somewhere safe. If the key is lost, the app can't be updated without uninstalling it, which
-deletes its data. Without these files `assembleRelease` makes an unsigned APK. Raise `versionCode` in
-`app/build.gradle.kts` for each release.
+deletes its data. Without these files `assembleRelease` makes an unsigned APK.
 
 ## How the code is laid out
 
@@ -64,16 +104,18 @@ Everything is under `app/src/main/java/com/moneybalancer/app`.
 
 | Folder | What is in it |
 |---|---|
-| `model/` | An entry (`Txn`), its `Category`, a `Budget`. To add a category, start in `Category.kt`. |
-| `data/` | The database (Room). |
-| `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `QuickEntry` (one-line entries), `ReceiptParser` (bills), `SpokenNumbers`, `Money`. |
+| `model/` | An entry (`Txn`), its `Category`, a `Budget`, a `Routine`, a `KokoRound`, a `BankMessage`. To add a category, start in `Category.kt`. |
+| `data/` | The database (Room), and how an older one is brought up to date. |
+| `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `Analysis` (look back, plan), `Planned` (routines, Koko), `Habits` (trips, repeats), `QuickEntry`, `ReceiptParser` and `BillTitle` (bills), `Money`. |
+| `Bookkeeper.kt` | What happens without a tap: booking what is due, reading messages, the daily backup. |
+| `MoneyViewModel.kt`, `MoneyActions.kt` | Between the screens and the data. |
 | `sorter/` | Works out the category. Start in `CategorySorter.kt`. |
 | `scan/`, `voice/` | Photo to text, speech to text. |
-| `reminder/`, `lock/`, `settings/` | The 8 pm reminder, the fingerprint lock, saved choices. |
+| `bank/`, `backup/`, `update/` | HNB's messages, the backup file, new versions from GitHub. |
+| `reminder/`, `lock/`, `settings/` | Notifications, the fingerprint lock, saved choices. |
 | `ui/` | The screens, one folder each. `ui/theme/Theme.kt` holds every colour, shape and text style. |
-| `MoneyViewModel.kt` | Between the screens and the data. |
-| `ui/motion/` | How pages stretch open and are pulled closed. |
 | `ui/MoneyAppUi.kt` | Which screen is open. |
+| `ui/bar/`, `ui/motion/`, `ui/feel/` | The floating glass tabs, how pages stretch open, the vibrations. |
 
 Money is stored as whole cents, never as decimals.
 
@@ -82,7 +124,7 @@ Money is stored as whole cents, never as decimals.
 1. If the same note was used before, the last choice is used again.
 2. Otherwise a small language model
    ([all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), 22 MB) turns the note
-   into numbers that stand for its meaning. The closest of 1,205 built-in examples and your own past entries
+   into numbers that stand for its meaning. The closest of 1,366 built-in examples and your own past entries
    vote; your own count double.
 3. If no category gets a clear share of the votes, the app says it isn't sure and puts the likeliest first.
 
@@ -90,19 +132,24 @@ To teach it more, add lines to `tools/sorter/examples.txt` and run `tools/sorter
 
 ### How a bill is read
 
-ML Kit finds the text on the phone. `TextReader` undoes the tilt of the photo, and `ReceiptParser` looks for
-the total, date, time and shop. When it finds no line marked as a total, it says so. The photo is then deleted.
+Two small models, [PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) small (22 MB), run on the phone: one finds the
+lines of text, the other reads them. They take memory only while a bill is being read. `BillReader` straightens the
+photo, `ReceiptParser` looks for the total, date, time and shop, and `BillTitle` names the bill. When it finds no line
+marked as a total, it says so. The photo is then deleted. `tools/reader/build_reader.py` makes the model files.
 
 ### Colours
 
 | | Light | Dark |
 |---|---|---|
-| Background, cards | `#F4F2EC`, white | charcoal |
-| Main | forest `#12312A`, green `#1E7D58`, mint `#D8EEE2` | lighter steps of the same |
-| Attention only | peach `#D97435` | `#DB7638` |
+| Background, cards | cream `#F6F2E8`, white | charcoal |
+| Main | forest `#12312A`, mint `#D8EEE2` | lighter steps of the same |
+| The open tab and the main button | matte orange `#BF5520` | the same |
+| Limits | OK green, Close amber, Over red, always with the word | lighter steps |
 
-Green means fine, or a main action. Peach means a limit is close or passed. The ring chart is the one place with
-more hues; its set was checked for colour-blind readers, so keep the order.
+On charts every category has one matte colour of its own, the same everywhere (`categories` in `Theme.kt`). White text
+is readable on all of them. Ten colours can't be told apart by everyone, so a symbol or a name always stands with them.
+
+The blurred glass needs Android 12. Older phones get a see-through bar instead.
 
 ## Tests
 
@@ -120,26 +167,31 @@ changing a library, scan a bill in the release build too. What must be kept is l
 
 ### How well it does
 
-**Categories.** On 230 notes the sorter had never seen, its first choice was right for 80%, and the right category
-was among its first four for 94%. It filled in a wrong category for 7%; otherwise it said it wasn't sure.
+**Categories.** On 230 notes the sorter had never seen, its first choice was right for 79%, and the right category
+was among its first four for 95%. It filled in a wrong category for 9%; otherwise it said it wasn't sure.
 
-**Bills.** On 40 made-up bill photos with shops and wording it had not been tuned on (`make_bills.py unseen`), read on
-an emulator, it got every amount, date and time right, and 37 shop names. The three misses, all one photocopy shop, led
-to a fix. Real paper bills have not been scored yet, so check the amount before saving.
+**Bills.** On 104 real receipts from the public SROIE set, none of them used for tuning, it got 93 totals and 98 dates
+right. Ten totals were wrong without a warning. On 35 of those receipts, the reader used before (ML Kit) got 27 totals and this one 32. On 15 real Sri Lankan bills it
+got 13 totals and 12 dates; those helped with tuning. The misses are mostly handwriting, so check the amount before saving.
 
 ## Privacy
 
-- The app has no internet permission, so it can't send anything. It is left out of phone backups too.
+- The app goes online in one place only, `update/Updater.kt`: it asks GitHub for the newest release when you press the
+  button, and downloads it. Nothing about you is sent.
+- HNB's messages are read only if you turn that on, only from HNB, and only the payment is kept, not the text.
+- Backups are plain text in the folder you choose. Whoever can open that folder can read them.
 - Voice uses the **phone's own speech service** (usually Google's), which is a separate app. From Android 12 the
   on-device one is used where the phone has it. Otherwise it is asked to work offline, but it may use the internet.
 - With the app lock on, screenshots are blocked and the recent-apps picture is blank.
 
 ## Not there yet
 
-- No backup or export. Uninstalling the app, or losing the phone, loses the entries.
 - Bills and voice are read in English only.
+- Only HNB's messages are understood. The formats come from public templates, so a new kind may be missed.
+- A payment in dollars isn't taken from a message, because the message doesn't say how many rupees it will be.
 
 ## Licences
 
-Manrope font: SIL Open Font License. Material Symbols icons and the all-MiniLM-L6-v2 model: Apache 2.0. ONNX Runtime:
-MIT. The texts are in `third_party/`. ML Kit is used under Google's ML Kit terms.
+Manrope font: SIL Open Font License. Material Symbols icons, the all-MiniLM-L6-v2 model and the PP-OCRv6 models: Apache 2.0.
+ONNX Runtime: MIT. Company logos: [Simple Icons](https://simpleicons.org), CC0; the marks belong to their owners. The
+formats of HNB's messages were learned from [Salli](https://github.com/prabhavalabs/salli), MIT. The texts are in `third_party/`.

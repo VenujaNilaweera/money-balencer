@@ -14,7 +14,6 @@ enum class Category(
     FOOD(TxnType.EXPENSE, "Food", R.drawable.ic_restaurant),
     GROCERIES(TxnType.EXPENSE, "Groceries", R.drawable.ic_shopping_cart),
     TRANSPORT(TxnType.EXPENSE, "Transport", R.drawable.ic_directions_bus),
-    RENT(TxnType.EXPENSE, "Rent", R.drawable.ic_bed),
     BILLS(TxnType.EXPENSE, "Bills", R.drawable.ic_receipt_long),
     PHONE(TxnType.EXPENSE, "Phone & data", R.drawable.ic_smartphone),
     EDUCATION(TxnType.EXPENSE, "Education", R.drawable.ic_school),

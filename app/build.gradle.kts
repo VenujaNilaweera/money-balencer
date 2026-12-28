@@ -19,8 +19,10 @@ android {
         applicationId = "com.moneybalancer.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.1"
+        // GitHub passes in the number of its run, so every push makes a newer version by itself.
+        val build = providers.gradleProperty("build").orNull?.toInt() ?: 0
+        versionCode = 100 + build
+        versionName = "1.1.$build"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -102,8 +104,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
-    implementation(libs.mlkit.text) // the model is bundled, so it works offline
-    implementation(libs.onnxruntime.android) // runs the category model
+    implementation(libs.onnxruntime.android) // runs the category model and the bill reader
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.compose)
@@ -113,7 +114,7 @@ dependencies {
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
-    testImplementation(libs.onnxruntime.desktop) // the same model, for tests on a computer
+    testImplementation(libs.onnxruntime.desktop) // the same models, for tests on a computer
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

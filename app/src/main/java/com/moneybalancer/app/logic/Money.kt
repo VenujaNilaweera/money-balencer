@@ -4,12 +4,15 @@ import kotlin.math.abs
 
 const val MAX_CENTS = 99_999_999_999L // Rs. 999,999,999.99
 
+/** Before every amount. The space doesn't break, so "Rs." is never left alone at the end of a line. */
+const val RUPEES = "Rs.\u00A0"
+
 /** Rs. 1,250 or Rs. 1,250.50; cents are shown only when there are some. */
 fun formatRupees(cents: Long): String {
     val a = abs(cents)
     val whole = (a / 100).toString().reversed().chunked(3).joinToString(",").reversed()
     val fraction = if (a % 100 == 0L) "" else "." + (a % 100).toString().padStart(2, '0')
-    return (if (cents < 0) "−" else "") + "Rs. " + whole + fraction
+    return (if (cents < 0) "−" else "") + RUPEES + whole + fraction
 }
 
 /** Plain text for editing an amount, such as 1250.50. */

@@ -26,30 +26,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.logic.CategorySpend
+import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.ui.components.tabular
 import com.moneybalancer.app.ui.theme.isLargeText
-import com.moneybalancer.app.ui.theme.moneyColors
+import com.moneybalancer.app.ui.theme.colour
 import kotlin.math.asin
 
 private class Slice(val label: String, val cents: Long, val colour: Color)
 
 /**
- * Where the month's money went. The whole ring is what came in, so the empty part is what is left;
- * when more went out than came in, the ring is full and shows spending only.
+ * Where the month's money went. The whole ring is everything spent; the middle names the largest part.
  */
 @Composable
-fun MonthRing(incomeCents: Long, spending: List<CategorySpend>, modifier: Modifier = Modifier) {
-    val spentCents = spending.sumOf { it.cents }
-    val whole = maxOf(incomeCents, spentCents).coerceAtLeast(1)
+fun MonthRing(spending: List<CategorySpend>, modifier: Modifier = Modifier) {
+    val whole = spending.sumOf { it.cents }.coerceAtLeast(1)
     val slices = slicesOf(spending)
-    val centre = if (incomeCents > 0) "${percentOf(spentCents, incomeCents)}%" else "–"
-    val caption = if (incomeCents > 0) "spent" else "no income"
+    val largest = slices.first()
+    val centre = "${percentOf(largest.cents, whole)}%"
 
     val ring: @Composable () -> Unit = {
         Box(
             Modifier.size(136.dp).clearAndSetSemantics {
-                contentDescription =
-                    if (incomeCents > 0) "$centre of the money that came in is spent" else "No income this month"
+                contentDescription = "${largest.label} is $centre of the spending"
             },
             contentAlignment = Alignment.Center,
         ) {
@@ -57,7 +55,7 @@ fun MonthRing(incomeCents: Long, spending: List<CategorySpend>, modifier: Modifi
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(centre, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    caption,
+                    largest.label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -66,7 +64,7 @@ fun MonthRing(incomeCents: Long, spending: List<CategorySpend>, modifier: Modifi
     }
     val legend: @Composable (Modifier) -> Unit = { legendModifier ->
         Column(legendModifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            slices.forEach { LegendRow(it, percentOf(it.cents, whole)) }
+            slices.forEach { LegendRow(it) }
         }
     }
 
@@ -92,20 +90,21 @@ fun MonthRing(incomeCents: Long, spending: List<CategorySpend>, modifier: Modifi
     }
 }
 
+private const val NAMED = 4
+
 /** The four largest categories, and the rest together. */
 @Composable
 private fun slicesOf(spending: List<CategorySpend>): List<Slice> {
-    val colours = moneyColors.ring
-    val named = spending.take(colours.size).mapIndexed { i, it -> Slice(it.category.label, it.cents, colours[i]) }
-    val rest = spending.drop(colours.size).sumOf { it.cents }
+    val named = spending.take(NAMED).map { Slice(it.category.label, it.cents, it.category.colour) }
+    val rest = spending.drop(NAMED).sumOf { it.cents }
     return if (rest == 0L) named
-    else named + Slice("Everything else", rest, MaterialTheme.colorScheme.outline)
+    else named + Slice("The rest", rest, MaterialTheme.colorScheme.outline)
 }
 
 private fun percentOf(part: Long, whole: Long) = ((part * 100 + whole / 2) / whole).toInt()
 
 @Composable
-private fun LegendRow(slice: Slice, percent: Int) {
+private fun LegendRow(slice: Slice) {
     Row(
         Modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
@@ -114,7 +113,7 @@ private fun LegendRow(slice: Slice, percent: Int) {
         Box(Modifier.size(10.dp).background(slice.colour, CircleShape))
         Text(slice.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(
-            if (percent == 0) "<1%" else "$percent%",
+            formatRupees(slice.cents),
             style = MaterialTheme.typography.bodyMedium.tabular,
             fontWeight = FontWeight.SemiBold,
         )

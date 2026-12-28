@@ -2,7 +2,9 @@ package com.moneybalancer.app
 
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.DailyLimit
+import com.moneybalancer.app.logic.Span
 import com.moneybalancer.app.logic.SpendBar
+import com.moneybalancer.app.logic.lookBack
 import com.moneybalancer.app.logic.buildMonthReport
 import com.moneybalancer.app.logic.centsToInput
 import com.moneybalancer.app.logic.cleanAmountInput
@@ -20,12 +22,12 @@ import org.junit.Test
 
 class MoneyTest {
     @Test fun formatsRupees() {
-        assertEquals("Rs. 0", formatRupees(0))
-        assertEquals("Rs. 0.05", formatRupees(5))
-        assertEquals("Rs. 999", formatRupees(99_900))
-        assertEquals("Rs. 1,250.50", formatRupees(125_050))
-        assertEquals("Rs. 1,000,000", formatRupees(100_000_000))
-        assertEquals("−Rs. 1,250", formatRupees(-125_000))
+        assertEquals("Rs.\u00A00", formatRupees(0))
+        assertEquals("Rs.\u00A00.05", formatRupees(5))
+        assertEquals("Rs.\u00A0999", formatRupees(99_900))
+        assertEquals("Rs.\u00A01,250.50", formatRupees(125_050))
+        assertEquals("Rs.\u00A01,000,000", formatRupees(100_000_000))
+        assertEquals("−Rs.\u00A01,250", formatRupees(-125_000))
     }
 
     @Test fun readsTypedAmounts() {
@@ -58,6 +60,12 @@ class MoneyTest {
         assertEquals("starting balance is not income", 5_000_00L, r.incomeCents)
         assertEquals(1_000_00L, r.spentCents)
         assertEquals(300_00L, r.previousSpentCents)
+        assertNull("the first entry came too late in November to compare", r.previousByNowCents)
+        val earlier = txns + Txn(7, 40_00, Category.FUN, date = LocalDate.of(2026, 11, 1)) + Txn(8, 60_00, Category.FUN, date = LocalDate.of(2026, 11, 30))
+        val compared = buildMonthReport(earlier, budgets, YearMonth.of(2026, 12), LocalDate.of(2026, 12, 28))
+        assertEquals("only up to 28 November", 340_00L, compared.previousByNowCents)
+        assertEquals("1,000 over 28 days, in whole rupees", 35_00L, r.averageDayCents)
+        assertEquals(0L, r.spentTodayCents)
         assertEquals(listOf(Category.FOOD to 75, Category.TRANSPORT to 25), r.byCategory.map { it.category to it.percent })
         assertEquals(listOf(dec.plusDays(1), dec), r.days.map { it.date })
         assertEquals(
@@ -82,15 +90,19 @@ class MoneyTest {
         // (4100 - 90) / 7 = 572.86, rounded down to whole rupees.
         assertEquals(DailyLimit(572_00, 250_50, LocalDate.of(2027, 1, 3)), now.daily)
         assertEquals(321_50L, now.daily!!.leftTodayCents)
-        assertEquals(7, now.spendBars.size)
-        assertEquals(SpendBar("Mon", 250_50), now.spendBars.last())
-        assertEquals(SpendBar("Tue", 90_00), now.spendBars.first())
+        assertEquals(250_50L, now.spentTodayCents)
+        assertEquals("340.50 over the ten days since the first entry", 34_00L, now.averageDayCents)
+        assertNull("nothing was noted in November", now.previousByNowCents)
+        val bars = lookBack(txns, Span(LocalDate.of(2026, 12, 1), today), null, today).bars
+        assertEquals(7, bars.size)
+        assertEquals(SpendBar("Mon", 250_50), bars.last())
+        assertEquals(SpendBar("Tue", 90_00), bars.first())
 
         assertNull("nothing to share out", report(txns.drop(1), YearMonth.of(2026, 12)).daily)
         val past = report(txns, YearMonth.of(2026, 11))
         assertNull(past.daily)
         assertEquals("nothing had come in by the end of November", 0L, past.balanceCents)
-        assertEquals(listOf("1–7", "8–14", "15–21", "22–28", "29–30"), past.spendBars.map { it.label })
+        assertEquals(listOf("1–7", "8–14", "15–21", "22–28", "29–30"), lookBack(txns, Span(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)), null, today).bars.map { it.label })
     }
 
     @Test fun aLimitIsSharedOutOverTheMonth() {

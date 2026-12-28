@@ -1,9 +1,13 @@
 package com.moneybalancer.app
 
+import java.time.YearMonth
+import com.moneybalancer.app.ui.components.monthName
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +21,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import com.moneybalancer.app.logic.tripName
+import java.time.LocalDateTime
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,9 +39,14 @@ class AppFlowTest {
     private fun waitFor(text: String) =
         rule.waitUntil(30_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
+    private fun waitForHome() =
+        rule.waitUntil(30_000) { rule.onAllNodes(hasContentDescription("Add entry")).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun tab(name: String) = rule.onNode(hasContentDescription(name) and isSelectable()).performClick()
+
     private fun openAdd() {
-        waitFor("Add entry")
-        rule.onNodeWithText("Add entry").performClick()
+        waitForHome()
+        rule.onNodeWithContentDescription("Add entry").performClick()
     }
 
     /** Types everything on one line, the way a quick note would be. */
@@ -53,20 +65,20 @@ class AppFlowTest {
         type("allowance 5000")
         waitFor("Save in Allowance")
         rule.onNodeWithText("Save in Allowance").performClick()
-        waitFor("+Rs. 5,000")
+        waitFor("+Rs.\u00A05,000")
 
         type("bus to campus 50.50")
         waitFor("Save in Transport")
         rule.onNodeWithText("Save in Transport").performClick()
-        waitFor("Rs. 4,949.50 more came in than went out")
+        waitFor("Rs.\u00A050.50")
 
         openEntry("bus to campus")
         rule.onNodeWithContentDescription("Amount in rupees").performTextReplacement("100")
         rule.onNodeWithText("Save").performClick()
-        waitFor("Rs. 4,900 more came in than went out")
+        waitFor("Rs.\u00A0100")
 
         rule.activityRule.scenario.recreate()
-        waitFor("Rs. 4,900 more came in than went out")
+        waitFor("Rs.\u00A0100")
 
         openEntry("bus to campus")
         rule.onNodeWithContentDescription("Delete entry").performClick()
@@ -78,17 +90,17 @@ class AppFlowTest {
         openAdd()
         rule.onNodeWithContentDescription("Amount in rupees").performTextInput("250")
         rule.onNodeWithText("Food").performClick()
-        waitFor("Rs. 250 saved in Food")
-        waitFor("Spent more than you added, by")
+        waitFor("Rs.\u00A0250 saved, Food")
+        waitFor("Spent in ${monthName(YearMonth.now())}")
         rule.onNodeWithText("Undo").performClick()
-        waitFor("Start with what you have")
+        waitFor("Add your first spending")
     }
 
     @Test fun aCorrectionIsRememberedAndExplained() {
         type("uber 400")
         waitFor("Save in Transport")
         rule.onNodeWithText("Food").performScrollTo().performClick() // a tap on a category saves
-        waitFor("Rs. 400 saved in Food")
+        waitFor("Rs.\u00A0400 saved, uber")
         type("300 Uber")
         waitFor("You used Food for “Uber” last time.")
     }
@@ -102,11 +114,11 @@ class AppFlowTest {
         rule.onNodeWithText("zzz").assertExists()
         rule.onNodeWithContentDescription("Close").performClick()
         rule.onNodeWithText("Leave").performClick()
-        waitFor("Start with what you have")
+        waitFor("Add your first spending")
     }
 
     @Test fun settingsAreKept() {
-        waitFor("Add entry")
+        waitForHome()
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Theme").performScrollTo().performClick()
         rule.onNodeWithText("Dark").performClick()
@@ -119,15 +131,15 @@ class AppFlowTest {
     // Material one. The small default screen avoids that.
     @Config(qualifiers = "w320dp-h470dp-mdpi")
     @Test fun setsAndRemovesALimit() {
-        waitFor("Budgets")
-        rule.onNodeWithText("Budgets").performClick()
+        waitForHome()
+        tab("Budgets")
         rule.onNodeWithText("Food").performClick()
         rule.onNodeWithText("Limit per month").performTextInput("3000")
-        rule.onNodeWithText("Save limit").performClick()
-        waitFor("Rs. 3,000 left")
+        rule.onNodeWithText("Save").performClick()
+        waitFor("Rs.\u00A03,000 left")
         rule.onNodeWithText("Food").performClick()
         rule.onNodeWithText("Remove").performClick()
-        rule.waitUntil(30_000) { rule.onAllNodesWithText("Rs. 3,000 left").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(30_000) { rule.onAllNodesWithText("Rs.\u00A03,000 left").fetchSemanticsNodes().isEmpty() }
     }
 
     /** Pulls the open page down by [part] of the screen and lets go. */
@@ -136,7 +148,7 @@ class AppFlowTest {
     }
 
     @Test fun aPulledPageClosesAndAShortPullSpringsBack() {
-        waitFor("Add entry")
+        waitForHome()
         rule.onNodeWithContentDescription("Settings").performClick()
         waitFor("Daily reminder")
         pull(0.05f)
@@ -144,7 +156,7 @@ class AppFlowTest {
         rule.onNodeWithText("Daily reminder").assertIsDisplayed()
         pull(0.5f)
         rule.waitUntil(30_000) { rule.onAllNodesWithText("Daily reminder").fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithText("Add entry").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Add entry").assertIsDisplayed()
     }
 
     @Test fun pullingAwayFromUnsavedWorkAsksFirst() {
@@ -158,14 +170,47 @@ class AppFlowTest {
         rule.onNodeWithContentDescription("Close").performClick()
         waitFor("Leave without saving?")
         rule.onNodeWithText("Leave").performClick()
-        waitFor("Start with what you have")
+        waitFor("Add your first spending")
     }
 
     @Test fun swipingSidewaysChangesTheTab() {
-        waitFor("Add entry")
+        waitForHome()
         rule.onRoot().performTouchInput { swipeLeft() }
-        waitFor("Monthly limits")
+        waitFor("Coming off in the next 30 days")
         rule.waitForIdle()
-        rule.onNodeWithText("Monthly limits").assertIsDisplayed()
+        rule.onNodeWithText("Coming off in the next 30 days").assertIsDisplayed()
+    }
+
+    @Test fun aRoutineIsKeptAndListed() {
+        waitForHome()
+        tab("Routines")
+        rule.onNodeWithText("Add a routine").performClick()
+        rule.onNodeWithText("Save").performClick()
+        waitFor("Enter an amount above zero")
+        rule.onNodeWithContentDescription("Amount in rupees").performTextInput("2990")
+        rule.onNode(hasText("What is it?", substring = true)).performTextInput("Wi-Fi")
+        waitFor("Bills")
+        rule.onNodeWithText("Save").performClick()
+        waitFor("Next is Wi-Fi, tomorrow.")
+    }
+
+    @Test fun aKokoBuyTakesItsFirstRoundNow() {
+        waitForHome()
+        tab("Routines")
+        rule.onNodeWithText("Add a Koko buy").performClick()
+        rule.onNodeWithContentDescription("Amount in rupees").performTextInput("9000")
+        rule.onNode(hasText("Shop or thing", substring = true)).performTextInput("Nolimit")
+        rule.onNodeWithText("Save").performClick()
+        waitFor("Rs.\u00A06,000 still to pay")
+        tab("Home")
+        waitFor("Spent in ${monthName(YearMonth.now())}")
+        rule.onAllNodesWithText("Rs.\u00A03,000", substring = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+    }
+
+    @Test fun tappingTransportNamesTheTrip() {
+        openAdd()
+        rule.onNodeWithContentDescription("Amount in rupees").performTextInput("60")
+        rule.onNodeWithText("Transport").performClick()
+        waitFor("Rs.\u00A060 saved, " + tripName("Bus", LocalDateTime.now(), emptyList()))
     }
 }

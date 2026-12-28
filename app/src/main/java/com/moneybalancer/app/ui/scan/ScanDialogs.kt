@@ -18,12 +18,18 @@ fun ReadingDialog(onCancel: () -> Unit) {
     )
 }
 
+/** [reason] is set when the reader itself failed, which is not the photo's fault. */
 @Composable
-fun ScanFailedDialog(onRetry: () -> Unit, onType: () -> Unit, onDismiss: () -> Unit) {
+fun ScanFailedDialog(reason: String?, onRetry: () -> Unit, onType: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nothing could be read") },
-        text = { Text("Try again with the whole bill flat and in focus. Handwriting often can't be read.") },
+        title = { Text(if (reason == null) "No text found" else "The reader stopped") },
+        text = { 
+            Text(
+                if (reason == null) "Try again closer, with the whole bill flat and in focus."
+                else "Something went wrong in the app, not with your photo ($reason). Try again, or type it in.",
+            )
+         },
         confirmButton = { TextButton(onClick = onRetry) { Text("Try again") } },
         dismissButton = { TextButton(onClick = onType) { Text("Type it instead") } },
     )

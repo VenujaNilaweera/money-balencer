@@ -1,31 +1,27 @@
 package com.moneybalancer.app.ui
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,59 +41,83 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.moneybalancer.app.Added
+import com.moneybalancer.app.MoneyActions
 import com.moneybalancer.app.R
 import com.moneybalancer.app.Scan
 import com.moneybalancer.app.UiState
-import com.moneybalancer.app.logic.Receipt
+import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.formatRupees
+import com.moneybalancer.app.logic.tripName
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.settings.AppSettings
-import com.moneybalancer.app.sorter.Suggestion
+import com.moneybalancer.app.ui.analyzer.AnalyzerScreen
+import com.moneybalancer.app.ui.bar.BAR
+import com.moneybalancer.app.ui.bar.TabBar
+import com.moneybalancer.app.ui.bar.TabItem
+import com.moneybalancer.app.ui.bar.behindGlass
+import com.moneybalancer.app.ui.bar.rememberBackdrop
 import com.moneybalancer.app.ui.budgets.BudgetScreen
 import com.moneybalancer.app.ui.components.MonthSwitcher
-import com.moneybalancer.app.ui.components.monthName
+import com.moneybalancer.app.ui.components.SettingsButton
 import com.moneybalancer.app.ui.entry.EntryScreen
+import com.moneybalancer.app.ui.feel.LocalFeel
+import com.moneybalancer.app.ui.feel.Touch
 import com.moneybalancer.app.ui.home.HomeScreen
+import com.moneybalancer.app.ui.home.QuickPanel
 import com.moneybalancer.app.ui.home.SetupCard
+import com.moneybalancer.app.ui.home.Suggestions
 import com.moneybalancer.app.ui.motion.ADD_KEY
+import com.moneybalancer.app.ui.motion.ADD_KOKO_KEY
+import com.moneybalancer.app.ui.motion.ADD_ROUTINE_KEY
 import com.moneybalancer.app.ui.motion.SCAN_KEY
 import com.moneybalancer.app.ui.motion.SETTINGS_KEY
 import com.moneybalancer.app.ui.motion.StretchingPages
 import com.moneybalancer.app.ui.motion.entryKey
+import com.moneybalancer.app.ui.motion.kokoKey
 import com.moneybalancer.app.ui.motion.opensFrom
 import com.moneybalancer.app.ui.motion.opensPage
+import com.moneybalancer.app.ui.motion.routineKey
+import com.moneybalancer.app.ui.routines.KokoPage
+import com.moneybalancer.app.ui.routines.RoutinePage
+import com.moneybalancer.app.ui.routines.RoutinesScreen
 import com.moneybalancer.app.ui.scan.CameraScreen
 import com.moneybalancer.app.ui.scan.ReadingDialog
 import com.moneybalancer.app.ui.scan.ScanFailedDialog
 import com.moneybalancer.app.ui.settings.SettingsScreen
-import com.moneybalancer.app.ui.summary.SummaryScreen
 import com.moneybalancer.app.ui.theme.moneyColors
 import com.moneybalancer.app.ui.voice.VoiceSheet
-import java.io.File
 import java.io.Serializable
-import java.time.YearMonth
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: Int) {
     HOME("Home", R.drawable.ic_home),
+    ROUTINES("Routines", R.drawable.ic_event_repeat),
+    ANALYZER("Analyzer", R.drawable.ic_bubble_chart),
     BUDGETS("Budgets", R.drawable.ic_savings),
-    SUMMARY("Summary", R.drawable.ic_bar_chart),
 }
 
-private enum class Kind { TABS, ENTRY, CAMERA, SETTINGS }
+private enum class Kind { TABS, ENTRY, CAMERA, SETTINGS, ROUTINE, KOKO }
 
 /** One page of the app. Serializable, so the open one survives a restart. */
 private data class Page(
     val kind: Kind,
     /** The key of the tile it stretches out of. */
     val from: String = "",
-    /** The entry being edited; null while adding one. */
+    /** The entry, routine or Koko buy being changed; null while adding one. */
     val editId: Long? = null,
-    /** What was said, to start a new entry with. */
-    val spoken: String = "",
+    /** What a new one starts with: something said, or the name on a quick button. */
+    val text: String = "",
+    val category: Category? = null,
+    val cents: Long = 0,
+    val date: LocalDate? = null,
     /** Tells one new entry from the next, so each starts with empty fields. */
     val number: Int = 0,
 ) : Serializable
@@ -108,32 +128,29 @@ private val Home = Page(Kind.TABS)
 fun MoneyAppUi(
     state: UiState,
     scan: Scan,
-    added: Txn?,
+    added: Added?,
     settings: AppSettings,
-    suggest: suspend (String, TxnType?, Receipt?) -> Suggestion,
-    photoFile: () -> File,
+    actions: MoneyActions,
     /** Opened from the reminder: go straight to a new entry. */
     addRequested: Boolean,
     onAddHandled: () -> Unit,
-    onPhoto: (Uri) -> Unit,
-    onEndScan: () -> Unit,
-    onAddedSeen: () -> Unit,
-    onMonth: (YearMonth) -> Unit,
-    onSave: (Txn) -> Unit,
-    onDelete: (Txn) -> Unit,
-    onSetBudget: (Category, Long?) -> Unit,
 ) {
     val tabs = rememberPagerState { Tab.entries.size }
     val scope = rememberCoroutineScope()
+    val feel = LocalFeel.current
     var page by rememberSaveable { mutableStateOf(Home) }
     var pagesOpened by rememberSaveable { mutableIntStateOf(0) }
     var isListening by rememberSaveable { mutableStateOf(false) }
 
-    fun open(kind: Kind, from: String, editId: Long? = null, spoken: String = "") {
-        page = Page(kind, from, editId, spoken, ++pagesOpened)
+    fun open(to: Page) { page = to.copy(number = ++pagesOpened) }
+    fun addEntry(text: String = "", category: Category? = null) = open(Page(Kind.ENTRY, ADD_KEY, text = text, category = category))
+    LaunchedEffect(scan) {
+        when (scan) {
+            is Scan.Read -> { feel(Touch.READ); if (page.kind != Kind.ENTRY) addEntry() }
+            is Scan.Failed, Scan.NoText -> feel(Touch.ERROR)
+            else -> Unit
+        }
     }
-    fun addEntry(spoken: String = "") = open(Kind.ENTRY, ADD_KEY, spoken = spoken)
-    LaunchedEffect(scan) { if (scan is Scan.Read && page.kind != Kind.ENTRY) addEntry() }
     LaunchedEffect(addRequested) {
         if (addRequested) {
             if (page.kind != Kind.ENTRY) addEntry()
@@ -150,16 +167,34 @@ fun MoneyAppUi(
         val opened = Modifier.opensFrom(shown.from, background)
         when (shown.kind) {
             Kind.CAMERA -> Box(opened) {
-                CameraScreen(photoFile = photoFile, onPhoto = { close(); onPhoto(it) }, onClose = { close() })
+                CameraScreen(photoFile = actions::photoFile, onPhoto = { close(); actions.readBill(it) }, onClose = { close() })
             }
-            Kind.SETTINGS -> Box(opened) { SettingsScreen(settings, onClose = { close() }) }
+            Kind.SETTINGS -> Box(opened) { SettingsScreen(settings, actions, onClose = { close() }) }
+            Kind.ROUTINE -> Box(opened) {
+                val routine = remember {
+                    state.routines.find { it.id == shown.editId } ?: Routine(
+                        0, shown.text, shown.cents, shown.category ?: Category.BILLS, shown.date ?: state.today.plusDays(1),
+                    )
+                }
+                RoutinePage(
+                    routine, actions::suggest, onSave = { actions.save(it); close() }, onDelete = { actions.delete(it); close() },
+                    onClose = { close() }, startCategory = if (routine.id > 0) routine.category else shown.category,
+                )
+            }
+            Kind.KOKO -> Box(opened) {
+                val rounds = remember { state.rounds.filter { it.purchase == shown.editId }.sortedBy { it.number } }
+                KokoPage(
+                    rounds, actions::suggest, onSave = { actions.saveKoko(it); close() }, onDelete = { actions.deleteKoko(it); close() },
+                    onClose = { close() },
+                )
+            }
             Kind.ENTRY -> {
                 // Held on to while the page shrinks away, after the entry or the bill itself is gone.
                 val existing = remember { shown.editId?.let { id -> state.txns.find { it.id == id } } }
                 val receipt = remember { (scan as? Scan.Read)?.receipt?.takeIf { shown.editId == null } }
                 fun closeEntry() {
                     close()
-                    onEndScan()
+                    actions.endScan()
                 }
                 if (shown.editId != null && existing == null) {
                     LaunchedEffect(Unit) { close() }
@@ -168,17 +203,22 @@ fun MoneyAppUi(
                         EntryScreen(
                             existing = existing,
                             receipt = receipt,
-                            startText = shown.spoken,
+                            twin = receipt?.let { bill ->
+                                state.txns.find { it.amountCents == bill.cents && it.date == bill.date && it.category.type == TxnType.EXPENSE }
+                            },
+                            startText = shown.text,
+                            startCategory = shown.category,
                             month = state.month,
-                            suggest = suggest,
-                            onScan = { open(Kind.CAMERA, SCAN_KEY) },
+                            suggest = actions::suggest,
+                            tripName = { tripName("Bus", it, state.txns) },
+                            onScan = { open(Page(Kind.CAMERA, SCAN_KEY)) },
                             onSpeak = { isListening = true },
                             onSave = {
-                                onSave(it)
-                                scope.launch { tabs.scrollToPage(Tab.HOME.ordinal) }
+                                feel(Touch.SAVED)
+                                actions.save(it)
                                 closeEntry()
                             },
-                            onDelete = { onDelete(it); closeEntry() },
+                            onDelete = { feel(Touch.DELETE); actions.delete(it); closeEntry() },
                             onClose = { closeEntry() },
                         )
                     }
@@ -188,21 +228,7 @@ fun MoneyAppUi(
                 BackHandler(enabled = page == Home && tabs.currentPage != Tab.HOME.ordinal) {
                     scope.launch { tabs.animateScrollToPage(Tab.HOME.ordinal) }
                 }
-                Tabs(
-                    state = state,
-                    tabs = tabs,
-                    settings = settings,
-                    added = added,
-                    onUndo = onDelete,
-                    onAddedSeen = onAddedSeen,
-                    onMonth = onMonth,
-                    onSettings = { open(Kind.SETTINGS, SETTINGS_KEY) },
-                    onAdd = { addEntry() },
-                    onSpeak = { isListening = true },
-                    onScan = { open(Kind.CAMERA, SCAN_KEY) },
-                    onOpen = { open(Kind.ENTRY, entryKey(it.id), editId = it.id) },
-                    onSetBudget = onSetBudget,
-                )
+                Tabs(state, tabs, settings, added, actions, onAdd = { text, category -> addEntry(text, category) }, onSpeak = { isListening = true }) { open(it) }
             }
         }
     }
@@ -214,11 +240,12 @@ fun MoneyAppUi(
         )
     }
     when (scan) {
-        Scan.Reading -> ReadingDialog(onCancel = onEndScan)
-        Scan.Failed -> ScanFailedDialog(
-            onRetry = { onEndScan(); open(Kind.CAMERA, SCAN_KEY) },
-            onType = { onEndScan(); addEntry() },
-            onDismiss = onEndScan,
+        Scan.Reading -> ReadingDialog(onCancel = actions::endScan)
+        is Scan.Failed, Scan.NoText -> ScanFailedDialog(
+            reason = (scan as? Scan.Failed)?.reason,
+            onRetry = { actions.endScan(); open(Page(Kind.CAMERA, SCAN_KEY)) },
+            onType = { actions.endScan(); addEntry() },
+            onDismiss = actions::endScan,
         )
         else -> Unit
     }
@@ -229,110 +256,102 @@ private fun Tabs(
     state: UiState,
     tabs: PagerState,
     settings: AppSettings,
-    added: Txn?,
-    onUndo: (Txn) -> Unit,
-    onAddedSeen: () -> Unit,
-    onMonth: (YearMonth) -> Unit,
-    onSettings: () -> Unit,
-    onAdd: () -> Unit,
+    added: Added?,
+    actions: MoneyActions,
+    onAdd: (String, Category?) -> Unit,
     onSpeak: () -> Unit,
-    onScan: () -> Unit,
-    onOpen: (Txn) -> Unit,
-    onSetBudget: (Category, Long?) -> Unit,
+    onOpen: (Page) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
+    val feel = LocalFeel.current
     val messages = remember { SnackbarHostState() }
+    val backdrop = rememberBackdrop()
     LaunchedEffect(added) {
         if (added == null) return@LaunchedEffect
-        val answer = messages.showSnackbar(
-            "${formatRupees(added.amountCents)} saved in ${added.category.label}", "Undo", duration = SnackbarDuration.Short,
-        )
-        if (answer == SnackbarResult.ActionPerformed) onUndo(added)
-        onAddedSeen()
+        if (added.limit != BudgetState.OK) feel(Touch.LIMIT)
+        val answer = messages.showSnackbar(messageFor(added), "Undo", duration = SnackbarDuration.Short)
+        if (answer == SnackbarResult.ActionPerformed) added.txns.forEach(actions::delete)
+        actions.addedSeen()
     }
-    Scaffold(
-        snackbarHost = { SnackbarHost(messages) },
-        topBar = {
-            Column(Modifier.statusBarsPadding()) { MonthSwitcher(state.month, onMonth, onSettings) }
-        },
-        bottomBar = {
-            Column {
-                AnimatedVisibility(
-                    visible = tabs.targetPage == Tab.HOME.ordinal,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) { AddBar(state.month, onAdd, onSpeak, onScan) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    tonalElevation = 0.dp,
-                ) {
-                    Tab.entries.forEach {
-                        NavigationBarItem(
-                            selected = tabs.targetPage == it.ordinal,
-                            onClick = { scope.launch { tabs.animateScrollToPage(it.ordinal) } },
-                            icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                            label = { Text(it.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = moneyColors.hero,
-                                selectedIconColor = moneyColors.onHero,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        )
-                    }
+    fun openEntry(txn: Txn) = onOpen(Page(Kind.ENTRY, entryKey(txn.id), txn.id))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().behindGlass(backdrop).statusBarsPadding()) {
+            // The old title is gone before the new one comes, since they'd lie on top of each other.
+            AnimatedContent(Tab.entries[tabs.targetPage], transitionSpec = { fadeIn(tween(140, 90)) togetherWith fadeOut(tween(90)) }) { tab ->
+                val onSettings = { onOpen(Page(Kind.SETTINGS, SETTINGS_KEY)) }
+                if (tab == Tab.HOME || tab == Tab.BUDGETS) MonthSwitcher(state.month, actions::showMonth, onSettings) else TabTitle(tab.label, onSettings)
+            }
+            HorizontalPager(tabs, Modifier.weight(1f), key = { Tab.entries[it] }) { index ->
+                when (Tab.entries[index]) {
+                    Tab.HOME -> HomeScreen(
+                        state, onOpen = ::openEntry,
+                        quick = {
+                            QuickPanel(
+                                settings.quickButtons, state.txns,
+                                onScan = { onOpen(Page(Kind.CAMERA, SCAN_KEY)) }, onSpeak = onSpeak,
+                                onAdd = { feel(Touch.SAVED); actions.save(it) },
+                                onFill = { onAdd(it.note, it.button.category) },
+                                onButtons = settings::chooseButtons,
+                            )
+                        },
+                        notice = {
+                            Suggestions(
+                                state, settings.notRoutines, actions::entryOf,
+                                onAddMessage = { feel(Touch.SAVED); actions.add(it) },
+                                onIgnoreMessage = { feel(Touch.UNPICK); actions.ignore(it) },
+                                onAddTrips = { feel(Touch.SAVED); actions.saveAll(it) },
+                                onRoutine = { onOpen(Page(Kind.ROUTINE, text = it.name, category = it.category, cents = it.amountCents, date = it.nextDate)) },
+                                onNotARoutine = { settings.notARoutine(it.name) },
+                            )
+                            SetupCard(settings)
+                        },
+                    )
+                    Tab.ROUTINES -> RoutinesScreen(
+                        state,
+                        onOpenRoutine = { onOpen(Page(Kind.ROUTINE, routineKey(it.id), it.id)) },
+                        onNewRoutine = { name, category -> onOpen(Page(Kind.ROUTINE, ADD_ROUTINE_KEY, text = name, category = category)) },
+                        onOpenKoko = { onOpen(Page(Kind.KOKO, kokoKey(it), it)) },
+                        onNewKoko = { onOpen(Page(Kind.KOKO, ADD_KOKO_KEY)) },
+                    )
+                    Tab.ANALYZER -> AnalyzerScreen(state, settings.plan, settings::keepPlan, actions::usePlan, ::openEntry)
+                    Tab.BUDGETS -> BudgetScreen(state, actions::setBudget)
                 }
             }
-        },
-    ) { padding ->
-        HorizontalPager(tabs, Modifier.padding(padding), key = { Tab.entries[it] }) { index ->
-            when (Tab.entries[index]) {
-                Tab.HOME -> HomeScreen(state, onOpen) { SetupCard(settings) }
-                Tab.BUDGETS -> BudgetScreen(state, onSetBudget)
-                Tab.SUMMARY -> SummaryScreen(state)
+        }
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            SnackbarHost(messages)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TabBar(Tab.entries.map { TabItem(it.label, it.icon) }, tabs, backdrop, Modifier.weight(1f))
+                AddButton { feel(Touch.TAP); onAdd("", null) }
             }
         }
     }
 }
 
-/** The main thing the app does: one big button to add an entry, with voice and camera on its end. */
-@Composable
-private fun AddBar(month: YearMonth, onAdd: () -> Unit, onSpeak: () -> Unit, onScan: () -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    Surface(
-        onClick = onAdd,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-            .opensPage(ADD_KEY, MaterialTheme.shapes.large),
-        color = colours.primary,
-        contentColor = colours.onPrimary,
-        shape = MaterialTheme.shapes.large,
-    ) {
-        Row(
-            Modifier.heightIn(min = 64.dp).padding(start = 20.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-            Text(
-                if (month == YearMonth.now()) "Add entry" else "Add to ${monthName(month)}",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            BarButton(R.drawable.ic_mic, "Say an entry", Modifier, onSpeak)
-            BarButton(
-                R.drawable.ic_photo_camera, "Scan a bill",
-                Modifier.opensPage(SCAN_KEY, MaterialTheme.shapes.medium), onScan,
-            )
-        }
+private fun messageFor(added: Added): String {
+    val first = added.txns.first()
+    val what = if (added.txns.size > 1) "${added.txns.size} entries added, ${formatRupees(added.txns.sumOf { it.amountCents })}"
+    else "${formatRupees(first.amountCents)} saved, ${first.note.ifBlank { first.category.label }}"
+    return what + when (added.limit) {
+        BudgetState.OK -> ""
+        BudgetState.NEAR -> ". ${first.category.label} is close to its limit."
+        BudgetState.OVER -> ". ${first.category.label} is over its limit."
     }
 }
 
 @Composable
-private fun BarButton(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.size(48.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = MaterialTheme.shapes.medium,
-    ) { Icon(painterResource(icon), label, Modifier.padding(12.dp)) }
+private fun TabTitle(title: String, onSettings: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+    SettingsButton(onSettings)
+}
+
+/** The main thing the app does. */
+@Composable
+private fun AddButton(onClick: () -> Unit) = Surface(
+    onClick = onClick,
+    modifier = Modifier.size(BAR).opensPage(ADD_KEY, CircleShape),
+    color = moneyColors.action, contentColor = moneyColors.onAction, shape = CircleShape,
+) {
+    Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_add), "Add entry", Modifier.size(28.dp)) }
 }

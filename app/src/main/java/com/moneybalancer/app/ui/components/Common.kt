@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -37,12 +37,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.R
+import com.moneybalancer.app.logic.BudgetState
+import com.moneybalancer.app.logic.RUPEES
 import com.moneybalancer.app.logic.formatRupees
-import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.ui.feel.LocalFeel
+import com.moneybalancer.app.ui.feel.Touch
 import com.moneybalancer.app.ui.motion.SETTINGS_KEY
 import com.moneybalancer.app.ui.motion.opensPage
 import com.moneybalancer.app.ui.theme.PillAttention
 import com.moneybalancer.app.ui.theme.PillGood
+import com.moneybalancer.app.ui.theme.PillOver
 import com.moneybalancer.app.ui.theme.isLargeText
 import com.moneybalancer.app.ui.theme.moneyColors
 import java.time.YearMonth
@@ -52,11 +56,12 @@ val TextStyle.tabular: TextStyle get() = copy(fontFeatureSettings = "tnum")
 
 @Composable
 fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, onSettings: () -> Unit) {
+    val feel = LocalFeel.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { onChange(month.minusMonths(1)) }) {
+        IconButton(onClick = { feel(Touch.PICK); onChange(month.minusMonths(1)) }) {
             Icon(painterResource(R.drawable.ic_chevron_left), "Previous month")
         }
         Text(
@@ -66,34 +71,18 @@ fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit, onSettings: (
             textAlign = TextAlign.Center,
         )
         IconButton(
-            onClick = { onChange(month.plusMonths(1)) },
+            onClick = { feel(Touch.PICK); onChange(month.plusMonths(1)) },
             enabled = month < YearMonth.now(),
         ) {
             Icon(painterResource(R.drawable.ic_chevron_right), "Next month")
         }
-        IconButton(onClick = onSettings, Modifier.opensPage(SETTINGS_KEY, CircleShape)) { Icon(painterResource(R.drawable.ic_settings), "Settings") }
+        SettingsButton(onSettings)
     }
 }
 
-/** The category's symbol. Peach when the category needs attention, mint otherwise. */
 @Composable
-fun CategoryTile(category: Category, attention: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(44.dp).background(
-            if (attention) moneyColors.attentionPaper else scheme.primaryContainer,
-            MaterialTheme.shapes.medium,
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painterResource(category.icon),
-            contentDescription = null, // the category name is always beside it
-            tint = if (attention) moneyColors.attentionInk else scheme.onPrimaryContainer,
-            modifier = Modifier.size(22.dp),
-        )
-    }
-}
+fun SettingsButton(onClick: () -> Unit) =
+    IconButton(onClick = onClick, Modifier.opensPage(SETTINGS_KEY, CircleShape)) { Icon(painterResource(R.drawable.ic_settings), "Settings") }
 
 /** A plain white card that holds a list or a group of controls. */
 @Composable
@@ -115,11 +104,11 @@ fun BigAmount(
 ) {
     val small = SpanStyle(color = quiet, fontSize = style.fontSize * 0.55f)
     val sign = if (cents < 0) "−" else ""
-    val number = formatRupees(cents).removePrefix(sign).removePrefix("Rs. ")
+    val number = formatRupees(cents).removePrefix(sign).removePrefix(RUPEES)
     Text(
         buildAnnotatedString {
             append(sign)
-            withStyle(small) { append("Rs. ") }
+            withStyle(small) { append(RUPEES) }
             append(number.substringBefore('.'))
             if ('.' in number) withStyle(small) { append("." + number.substringAfter('.')) }
         },
@@ -141,8 +130,8 @@ fun Meter(
     mark: Float? = null,
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
-    Canvas(modifier.fillMaxWidth().height(14.dp)) {
-        val bar = 7.dp.toPx()
+    Canvas(modifier.fillMaxWidth().height(16.dp)) {
+        val bar = 10.dp.toPx()
         val y = (size.height - bar) / 2
         val round = CornerRadius(bar / 2)
         drawRoundRect(track, Offset(0f, y), Size(size.width, bar), round)
@@ -156,17 +145,31 @@ fun Meter(
     }
 }
 
-/** A short status in a rounded label, for the main card. */
+/** One word in a rounded label: OK, Close or Over. */
 @Composable
-fun StatusPill(text: String, attention: Boolean) {
-    val (paper, ink) = if (attention) PillAttention else PillGood
+fun StatusPill(state: BudgetState, words: Map<BudgetState, String> = LIMIT_WORDS) {
+    val (paper, ink) = when (state) {
+        BudgetState.OK -> PillGood
+        BudgetState.NEAR -> PillAttention
+        BudgetState.OVER -> PillOver
+    }
     Text(
-        text,
+        words.getValue(state),
         Modifier.background(paper, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
         style = MaterialTheme.typography.labelMedium,
         color = ink,
     )
 }
+
+val LIMIT_WORDS = mapOf(BudgetState.OK to "OK", BudgetState.NEAR to "Close", BudgetState.OVER to "Over")
+
+/** The colour of a bar that shows how much of a limit is used. */
+val BudgetState.barColor: Color
+    @Composable @ReadOnlyComposable get() = when (this) {
+        BudgetState.OK -> moneyColors.good
+        BudgetState.NEAR -> moneyColors.attention
+        BudgetState.OVER -> moneyColors.over
+    }
 
 /** A name with its amount beside it, or below it when the text is large. */
 @Composable

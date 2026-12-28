@@ -23,23 +23,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moneybalancer.app.R
+import com.moneybalancer.app.model.Category
 
 /*
  * One palette, used everywhere.
- *   Green: fine, money in, and the main actions. From deep forest to pale mint.
- *   Peach: something needs attention, such as a limit nearly used up. Never decoration.
- *   Stone: backgrounds and text.
- * The ring on Home needs four colours that can be told apart, so it adds a blue and a gold. They
- * were checked for contrast and colour blindness next to the peach and green; keep that order.
+ *   Green: the main card, money in, and whatever is fine. From deep forest to pale mint.
+ *   Orange: what to press next, and the page that is open.
+ *   Amber: close to a limit. Red: over it. Both always come with a word, never colour alone.
+ *   Cream: backgrounds and text.
+ * Charts need four colours that can be told apart, so they add a blue and a gold. They were checked
+ * for contrast and colour blindness next to the orange and green; keep that order.
  */
 private val Forest = Color(0xFF12312A)
 private val Green = Color(0xFF1E7D58)
 private val Mint = Color(0xFFD8EEE2)
+private val Orange = Color(0xFFBF5520) // dark enough for white text on it
 private val Peach = Color(0xFFD97435)
-private val PeachPale = Color(0xFFFCE5D5)
-private val PeachInk = Color(0xFF8A3B0E)
-private val Stone = Color(0xFFF4F2EC)
-private val StoneDark = Color(0xFFE6E3DA)
+private val Amber = Color(0xFFC98A1B)
+private val AmberPale = Color(0xFFF8E8C4)
+private val AmberInk = Color(0xFF6B4A06)
+private val Red = Color(0xFFA63A2E)
+private val RedPale = Color(0xFFF7DEDA)
+private val RedInk = Color(0xFF8C2F25)
+private val Stone = Color(0xFFF6F2E8)
+private val StoneDark = Color(0xFFE9E4D8)
 private val Ink = Color(0xFF14211D)
 private val InkQuiet = Color(0xFF56625D)
 
@@ -51,8 +58,10 @@ private val ChalkQuiet = Color(0xFFABB5B0)
 private val GreenLight = Color(0xFF6CC9A0)
 private val MintDark = Color(0xFF234438)
 private val MintInk = Color(0xFFC3EAD6)
-private val PeachDark = Color(0xFF4B2F1D)
-private val PeachLight = Color(0xFFFBD0B2)
+private val AmberDark = Color(0xFF43351A)
+private val AmberLight = Color(0xFFF3D592)
+private val RedDark = Color(0xFF4A2320)
+private val RedLight = Color(0xFFF2B3A9)
 
 private val Light = lightColorScheme(
     primary = Forest,
@@ -73,8 +82,8 @@ private val Light = lightColorScheme(
     surfaceContainerHigh = Color.White,
     surfaceContainerHighest = StoneDark,
     outline = Color(0xFF77827D),
-    outlineVariant = Color(0xFFD5D3CA),
-    error = Color(0xFFA82A1F),
+    outlineVariant = Color(0xFFD9D4C7),
+    error = Red,
     // The message bar at the bottom, with "Undo".
     inverseSurface = Ink,
     inverseOnSurface = Stone,
@@ -112,12 +121,18 @@ private val Dark = darkColorScheme(
 data class MoneyColors(
     /** Money in and healthy limits. */
     val good: Color,
-    /** A warning, as a solid shape. */
+    /** The one thing to press, and the open page's tab. */
+    val action: Color,
+    val onAction: Color,
+    /** Close to a limit: as a solid shape, as a background, and as text on that. */
     val attention: Color,
-    /** The same warning as a background, and as text on it. */
     val attentionPaper: Color,
     val attentionInk: Color,
-    /** The main card and the selected tab. */
+    /** Over a limit, in the same three. */
+    val over: Color,
+    val overPaper: Color,
+    val overInk: Color,
+    /** The main card. */
     val hero: Color,
     val onHero: Color,
     val onHeroQuiet: Color,
@@ -125,40 +140,68 @@ data class MoneyColors(
     val onHeroBar: Color,
     /** Bars that are not the point of the chart. */
     val quietBar: Color,
-    /** The parts of the ring on Home, largest first. */
-    val ring: List<Color>,
+    /**
+     * One matte colour per kind of spending, the same on every chart. White reads on all of them.
+     * They are too many to tell apart by colour alone, so a symbol or a name always stands with them.
+     */
+    val categories: Map<Category, Color>,
+    /** Money that went out, next to [good] for what came in. */
+    val out: Color,
 )
 
 private val LightMoney = MoneyColors(
     good = Green,
-    attention = Peach,
-    attentionPaper = PeachPale,
-    attentionInk = PeachInk,
+    action = Orange,
+    onAction = Color.White,
+    attention = Amber,
+    attentionPaper = AmberPale,
+    attentionInk = AmberInk,
+    over = Red,
+    overPaper = RedPale,
+    overInk = RedInk,
     hero = Forest,
     onHero = Color.White,
     onHeroQuiet = Color(0xFFB9CDC4),
     onHeroBar = Color(0xFFA9D3BE),
     quietBar = Color(0xFF468E6E),
-    ring = listOf(Peach, Color(0xFF3585C6), Green, Color(0xFFB88C1A)),
+    categories = mapOf(
+        Category.FOOD to Color(0xFFBF5520), Category.GROCERIES to Color(0xFF667526), Category.TRANSPORT to Color(0xFF3A6A8C),
+        Category.BILLS to Color(0xFF2B6650), Category.PHONE to Color(0xFF25787C), Category.EDUCATION to Color(0xFF5D5C98),
+        Category.HEALTH to Color(0xFFAD4257), Category.SHOPPING to Color(0xFF8C4672), Category.FUN to Color(0xFF956612),
+        Category.OTHER_EXPENSE to Color(0xFF6E665B),
+    ),
+    out = Peach,
 )
 private val DarkMoney = MoneyColors(
     good = GreenLight,
-    attention = Peach,
-    attentionPaper = PeachDark,
-    attentionInk = PeachLight,
+    action = Orange,
+    onAction = Color.White,
+    attention = Amber,
+    attentionPaper = AmberDark,
+    attentionInk = AmberLight,
+    over = Color(0xFFD26A5C),
+    overPaper = RedDark,
+    overInk = RedLight,
     hero = Color(0xFF1D473B),
     onHero = Color.White,
     onHeroQuiet = Color(0xFFBCD2C8),
     onHeroBar = Color(0xFFA9D3BE),
     quietBar = Color(0xFF528C75),
-    ring = listOf(Color(0xFFDB7638), Color(0xFF4A93D0), Color(0xFF3A9E72), Color(0xFFB98E1F)),
+    categories = mapOf(
+        Category.FOOD to Color(0xFFBF5520), Category.GROCERIES to Color(0xFF69792A), Category.TRANSPORT to Color(0xFF3F749A),
+        Category.BILLS to Color(0xFF33795F), Category.PHONE to Color(0xFF287F83), Category.EDUCATION to Color(0xFF6A69AB),
+        Category.HEALTH to Color(0xFFB54A5F), Category.SHOPPING to Color(0xFFA05686), Category.FUN to Color(0xFF956612),
+        Category.OTHER_EXPENSE to Color(0xFF766E63),
+    ),
+    out = Color(0xFFDB7638),
 )
 
 private val LocalMoneyColors = staticCompositionLocalOf { LightMoney }
 
 /** Labels on the main card, which is dark in both themes, so these are the same in both. */
 val PillGood = Mint to Forest
-val PillAttention = PeachPale to PeachInk
+val PillAttention = AmberPale to AmberInk
+val PillOver = RedPale to RedInk
 
 /** Text enlarged enough that names and amounts no longer fit side by side. */
 val isLargeText: Boolean
@@ -217,3 +260,6 @@ fun MoneyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
         )
     }
 }
+
+val Category.colour: Color
+    @Composable @ReadOnlyComposable get() = moneyColors.categories[this] ?: moneyColors.good

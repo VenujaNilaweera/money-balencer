@@ -5,30 +5,91 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
-import com.moneybalancer.app.model.minuteOfDay
+import com.moneybalancer.app.logic.FIRST_BUTTONS
+import com.moneybalancer.app.logic.Plan
+import com.moneybalancer.app.logic.QuickButton
+import com.moneybalancer.app.model.Category
 
 enum class ThemeChoice(val label: String) { PHONE("Same as phone"), LIGHT("Light"), DARK("Dark") }
+
+enum class FeelChoice(val label: String) { OFF("Off"), LIGHT("Light"), FULL("Full") }
 
 /** The user's choices. Screens redraw by themselves when one changes. */
 class AppSettings(context: Context) {
     private val saved = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    var theme by mutableStateOf(ThemeChoice.valueOf(saved.getString("theme", null) ?: ThemeChoice.PHONE.name))
-        private set
-    var lockOn by mutableStateOf(saved.getBoolean("lock", false))
-        private set
-    var reminderOn by mutableStateOf(saved.getBoolean("reminder", true))
-        private set
+    var theme by mutableStateOf(oneOf(saved.getString("theme", null), ThemeChoice.PHONE)); private set
+    var feel by mutableStateOf(oneOf(saved.getString("feel", null), FeelChoice.FULL)); private set
+    var lockOn by mutableStateOf(saved.getBoolean("lock", false)); private set
+    var reminderOn by mutableStateOf(saved.getBoolean("reminder", true)); private set
     /** Minutes after midnight. */
-    var reminderAt by mutableStateOf(saved.getInt("reminderAt", 20 * 60))
-        private set
+    var reminderAt by mutableStateOf(saved.getInt("reminderAt", 20 * 60)); private set
     /** The card on Home that offers the reminder and the lock was closed. */
-    var setupDone by mutableStateOf(saved.getBoolean("setupDone", false))
+    var setupDone by mutableStateOf(saved.getBoolean("setupDone", false)); private set
+    var quickButtons by mutableStateOf(saved.getString("quick", null)?.let(::readButtons) ?: FIRST_BUTTONS); private set
+    /** Names of repeats the user doesn't want as routines. */
+    var notRoutines by mutableStateOf(saved.getStringSet("notRoutines", null).orEmpty().toSet()); private set
+    var plan by mutableStateOf(Plan.read(saved.getString("plan", null).orEmpty())); private set
+
+    var messagesOn by mutableStateOf(saved.getBoolean("messages", false)); private set
+    /** Adds what the bank reports without asking. */
+    var messagesAddThemselves by mutableStateOf(saved.getBoolean("messagesAuto", false)); private set
+    /** Messages up to this moment have been read. */
+    var messagesReadUntil = saved.getLong("messagesUntil", 0)
         private set
 
+    /** The folder picked for backups, or null when there is none yet. */
+    var backupFolder by mutableStateOf(saved.getString("backupFolder", null)); private set
+    var lastBackup by mutableStateOf(saved.getLong("lastBackup", 0)); private set
+    var backupFailed by mutableStateOf(saved.getBoolean("backupFailed", false)); private set
+
     fun chooseTheme(value: ThemeChoice) { theme = value; saved.edit { putString("theme", value.name) } }
+    fun chooseFeel(value: FeelChoice) { feel = value; saved.edit { putString("feel", value.name) } }
     fun turnLock(on: Boolean) { lockOn = on; saved.edit { putBoolean("lock", on) } }
     fun turnReminder(on: Boolean) { reminderOn = on; saved.edit { putBoolean("reminder", on) } }
     fun remindAt(minuteOfDay: Int) { reminderAt = minuteOfDay; saved.edit { putInt("reminderAt", minuteOfDay) } }
     fun finishSetup() { setupDone = true; saved.edit { putBoolean("setupDone", true) } }
+    fun chooseButtons(value: List<QuickButton>) { quickButtons = value; saved.edit { putString("quick", writeButtons(value)) } }
+    fun notARoutine(name: String) {
+        notRoutines = notRoutines + name.trim().lowercase()
+        saved.edit { putStringSet("notRoutines", notRoutines) }
+    }
+    fun keepPlan(value: Plan) { plan = value; saved.edit { putString("plan", value.write()) } }
+    fun turnMessages(on: Boolean, from: Long) {
+        messagesOn = on
+        saved.edit { putBoolean("messages", on) }
+        if (on) messagesRead(from)
+    }
+    fun addMessagesThemselves(on: Boolean) { messagesAddThemselves = on; saved.edit { putBoolean("messagesAuto", on) } }
+    fun messagesRead(until: Long) { messagesReadUntil = until; saved.edit { putLong("messagesUntil", until) } }
+    fun chooseBackupFolder(uri: String) { backupFolder = uri; saved.edit { putString("backupFolder", uri) } }
+    fun backupDone(at: Long, worked: Boolean) {
+        backupFailed = !worked
+        if (worked) lastBackup = at
+        saved.edit { putBoolean("backupFailed", !worked).putLong("lastBackup", lastBackup) }
+    }
+
+    /** What belongs in a backup. The lock, the folder and reading messages are set up per phone. */
+    fun forBackup(): Map<String, String> = mapOf(
+        "theme" to theme.name, "feel" to feel.name, "reminder" to "$reminderOn", "reminderAt" to "$reminderAt",
+        "quick" to writeButtons(quickButtons), "notRoutines" to notRoutines.joinToString("\n"), "plan" to plan.write(),
+    )
+
+    fun restore(from: Map<String, String>) {
+        from["theme"]?.let { chooseTheme(oneOf(it, theme)) }
+        from["feel"]?.let { chooseFeel(oneOf(it, feel)) }
+        from["reminder"]?.toBooleanStrictOrNull()?.let(::turnReminder)
+        from["reminderAt"]?.toIntOrNull()?.takeIf { it in 0 until 24 * 60 }?.let(::remindAt)
+        from["quick"]?.let { chooseButtons(readButtons(it)) }
+        from["notRoutines"]?.lines()?.filter { it.isNotBlank() }?.forEach(::notARoutine)
+        from["plan"]?.let { keepPlan(Plan.read(it)) }
+    }
+}
+
+private inline fun <reified T : Enum<T>> oneOf(name: String?, otherwise: T): T = enumValues<T>().find { it.name == name } ?: otherwise
+
+private fun writeButtons(buttons: List<QuickButton>) = buttons.joinToString("\n") { "${it.category.name} ${it.name}" }
+private fun readButtons(text: String) = text.lines().mapNotNull { line ->
+    val category = Category.entries.find { it.name == line.substringBefore(' ') }
+    category?.let { QuickButton(line.substringAfter(' '), it) }
 }

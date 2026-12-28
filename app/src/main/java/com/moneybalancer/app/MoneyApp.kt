@@ -4,10 +4,12 @@ import android.app.Application
 import android.util.Log
 import com.moneybalancer.app.data.AppDatabase
 import com.moneybalancer.app.lock.AppLock
+import com.moneybalancer.app.reminder.scheduleMorning
 import com.moneybalancer.app.reminder.scheduleReminder
 import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.sorter.CategorySorter
 import com.moneybalancer.app.sorter.MeaningModel
+import com.moneybalancer.app.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,11 +28,15 @@ class MoneyApp : Application() {
         }
     }
 
+    val bookkeeper by lazy { Bookkeeper(this) }
+    val updater by lazy { Updater(this) }
+
     /** Outlives the screens, so a save still finishes if the app is closed right after it. */
     val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
         scheduleReminder(this, settings)
+        scheduleMorning(this)
     }
 }

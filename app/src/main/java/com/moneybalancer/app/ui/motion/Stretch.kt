@@ -28,13 +28,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -51,6 +51,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.moneybalancer.app.ui.feel.LocalFeel
+import com.moneybalancer.app.ui.feel.Touch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -94,7 +96,8 @@ fun <T : Any> StretchingPages(page: T, home: T, content: @Composable (T) -> Unit
     val state = remember { SeekableTransitionState(page) }
     val transition = rememberTransition(state)
     val scope = rememberCoroutineScope()
-    val pull = remember { Pull(state, home, scope) }
+    val feel by rememberUpdatedState(LocalFeel.current)
+    val pull = remember { Pull(state, home, scope) { feel(it) } }
     // Keeps scroll positions and half-typed text while another page is in front.
     val kept = rememberSaveableStateHolder()
     LaunchedEffect(page) {
@@ -234,6 +237,7 @@ private class Pull<T : Any>(
     private val state: SeekableTransitionState<T>,
     private val home: T,
     private val scope: CoroutineScope,
+    private val feel: (Touch) -> Unit,
 ) {
     /** Where the finger is on the screen. The page moves under it, so distances on the page mislead. */
     var fingerY = 0f
@@ -253,7 +257,9 @@ private class Pull<T : Any>(
             if (change <= 0f || !canStart) return false
             startY = fingerY - change
         }
+        val before = pulled
         pulled = ((fingerY - startY) / height).coerceIn(0f, 1f)
+        if (pulled > CLOSE_AT && before <= CLOSE_AT) feel(Touch.THRESHOLD) // letting go now closes the page
         follow(pulled)
         return true
     }

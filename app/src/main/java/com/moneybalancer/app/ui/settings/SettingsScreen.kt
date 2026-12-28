@@ -1,28 +1,21 @@
 package com.moneybalancer.app.ui.settings
 
 import android.Manifest
-import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.moneybalancer.app.MoneyActions
 import com.moneybalancer.app.R
 import com.moneybalancer.app.lock.*
 import com.moneybalancer.app.lock.canLock
@@ -31,6 +24,7 @@ import com.moneybalancer.app.model.timeAt
 import com.moneybalancer.app.reminder.scheduleReminder
 import com.moneybalancer.app.settings.*
 import com.moneybalancer.app.settings.AppSettings
+import com.moneybalancer.app.settings.FeelChoice
 import com.moneybalancer.app.settings.ThemeChoice
 import com.moneybalancer.app.ui.components.*
 import com.moneybalancer.app.ui.components.Panel
@@ -40,14 +34,17 @@ import com.moneybalancer.app.ui.components.openAppInfo
 import com.moneybalancer.app.ui.components.rememberPermission
 import com.moneybalancer.app.ui.components.timeLabel
 import com.moneybalancer.app.ui.entry.PickTime
+import com.moneybalancer.app.ui.feel.LocalFeel
+import com.moneybalancer.app.ui.feel.Touch
 import com.moneybalancer.app.ui.motion.PullToClose
 
-private enum class SettingsDialog { TIME, THEME }
+private enum class SettingsDialog { TIME, THEME, FEEL }
 
 /** Laid out like the phone's own settings: groups of rows, each with its current value underneath. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, onClose: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, actions: MoneyActions, onClose: () -> Unit) {
+    val feel = LocalFeel.current
     val context = LocalContext.current
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val notifications = rememberNotificationAccess()
@@ -74,6 +71,9 @@ fun SettingsScreen(settings: AppSettings, onClose: () -> Unit) {
                 Modifier.padding(padding).verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp).padding(bottom = 24.dp),
             ) {
+                SectionTitle("App update")
+                UpdatePanel(actions)
+
                 SectionTitle("Reminder")
                 Panel {
                     SwitchRow(
@@ -99,6 +99,12 @@ fun SettingsScreen(settings: AppSettings, onClose: () -> Unit) {
                     }
                 }
 
+                SectionTitle("Bank messages")
+                BankPanel(settings, actions)
+
+                SectionTitle("Backup")
+                BackupPanel(settings, actions)
+
                 SectionTitle("Security")
                 Panel {
                     SwitchRow(
@@ -117,19 +123,19 @@ fun SettingsScreen(settings: AppSettings, onClose: () -> Unit) {
                     PermissionRow(R.drawable.ic_mic, "Microphone", Manifest.permission.RECORD_AUDIO, "add by voice")
                 }
 
-                SectionTitle("Display")
+                SectionTitle("Look and feel")
                 Panel {
                     SettingRow(R.drawable.ic_contrast, "Theme", settings.theme.label) { dialog = SettingsDialog.THEME }
+                    SettingRow(R.drawable.ic_mobile_vibrate, "Vibration", settings.feel.label) { dialog = SettingsDialog.FEEL }
                 }
 
                 SectionTitle("About")
                 Panel {
                     SettingRow(
                         R.drawable.ic_lock, "Your data",
-                        "Entries are kept only on this phone, and this app has no internet access. " +
-                            "Deleting the app deletes them.",
+                        "Entries are kept only on this phone. The app goes online only when you press Check for updates, " +
+                            "and sends nothing about you then. Deleting the app deletes the entries, so keep a backup.",
                     )
-                    SettingRow(R.drawable.ic_info, "Version", versionOf(context))
                 }
             }
         }
@@ -141,36 +147,18 @@ fun SettingsScreen(settings: AppSettings, onClose: () -> Unit) {
             onPick = { settings.remindAt(it); scheduleReminder(context, settings); dialog = null },
             onDismiss = { dialog = null },
         )
-        SettingsDialog.THEME -> AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text("Theme") },
-            text = {
-                Column {
-                    ThemeChoice.entries.forEach { choice ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                                selected = settings.theme == choice,
-                                role = Role.RadioButton,
-                            ) { settings.chooseTheme(choice); dialog = null },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            RadioButton(selected = settings.theme == choice, onClick = null)
-                            Text(choice.label, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
+        SettingsDialog.THEME -> ChoiceDialog(
+            "Theme", ThemeChoice.entries, { it.label }, settings.theme, { settings.chooseTheme(it); dialog = null }, { dialog = null },
+        )
+        SettingsDialog.FEEL -> ChoiceDialog(
+            "Vibration", FeelChoice.entries, { it.label }, settings.feel,
+            { settings.chooseFeel(it); feel(Touch.SAVED); dialog = null }, { dialog = null },
         )
         null -> Unit
     }
 }
 
 private val isXiaomi = Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")
-
-private fun versionOf(context: Context) =
-    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 
 /** Notifications need a permission only from Android 13; before that they can still be switched off. */
 @Composable
@@ -204,53 +192,5 @@ private fun PermissionRow(icon: Int, title: String, permission: String, use: Str
     val state = rememberPermission(permission)
     SettingRow(icon, title, if (state.isGranted) "Allowed, to $use" else "Not allowed. Needed to $use.") {
         if (state.isGranted) openAppInfo(context) else state.ask()
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    icon: Int, title: String, detail: String, isOn: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit,
-) {
-    RowContent(
-        icon, title, detail, enabled,
-        Modifier.toggleable(isOn, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-    ) { Switch(checked = isOn, onCheckedChange = null, enabled = enabled) }
-}
-
-@Composable
-private fun SettingRow(
-    icon: Int, title: String, detail: String, enabled: Boolean = true, onClick: (() -> Unit)? = null,
-) = RowContent(
-    icon, title, detail, enabled,
-    if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(enabled, onClick = onClick),
-) {}
-
-@Composable
-private fun RowContent(
-    icon: Int, title: String, detail: String, enabled: Boolean, modifier: Modifier, end: @Composable () -> Unit,
-) {
-    val fade = if (enabled) 1f else 0.5f
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(
-            painterResource(icon), contentDescription = null, Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = fade),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = fade),
-            )
-            Text(
-                detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = fade),
-            )
-        }
-        end()
     }
 }

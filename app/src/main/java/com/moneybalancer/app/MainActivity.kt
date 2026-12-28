@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,6 +24,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moneybalancer.app.settings.ThemeChoice
 import com.moneybalancer.app.ui.MoneyAppUi
+import com.moneybalancer.app.ui.feel.Feel
+import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.lock.LockScreen
 import com.moneybalancer.app.ui.theme.MoneyTheme
 
@@ -52,12 +56,13 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(settings.lockOn) {
                 window.setFlags(if (settings.lockOn) FLAG_SECURE else 0, FLAG_SECURE)
             }
+            val feel = remember { Feel(this, settings) }
             MoneyTheme(isDark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     // Holds on to a half-typed entry while the lock screen covers it.
                     val screens = rememberSaveableStateHolder()
                     if (app.lock.isLocked) LockScreen(onUnlock = app.lock::unlock)
-                    else screens.SaveableStateProvider("app") { Unlocked() }
+                    else screens.SaveableStateProvider("app") { CompositionLocalProvider(LocalFeel provides feel::invoke) { Unlocked() } }
                 }
             }
         }
@@ -74,17 +79,9 @@ class MainActivity : FragmentActivity() {
                 scan = scan,
                 added = added,
                 settings = app.settings,
-                suggest = model::suggest,
-                photoFile = model::photoFile,
+                actions = model,
                 addRequested = addRequested,
                 onAddHandled = { addRequested = false },
-                onPhoto = model::readBill,
-                onEndScan = model::endScan,
-                onAddedSeen = { model.added.value = null },
-                onMonth = model::showMonth,
-                onSave = model::save,
-                onDelete = model::delete,
-                onSetBudget = model::setBudget,
             )
         }
     }

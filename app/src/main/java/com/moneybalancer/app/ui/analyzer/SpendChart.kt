@@ -1,4 +1,4 @@
-package com.moneybalancer.app.ui.summary
+package com.moneybalancer.app.ui.analyzer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

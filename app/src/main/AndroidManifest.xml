@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No internet permission and no cloud backup: the data stays on the phone. -->
+<!-- No cloud backup: the data stays on the phone. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -16,9 +16,14 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
 
-    <!-- The text recognition library asks for these to send usage statistics. It reads photos
-         without them, so they are taken out, along with the service that would do the sending. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Only for "Check for updates" in Settings: update/Updater.kt is the one place that goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Optional, asked for in Settings: reading the bank's payment messages. They stay on the phone. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
@@ -50,9 +55,25 @@
             </intent-filter>
         </receiver>
 
-        <service
-            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
-            tools:node="remove" />
+        <receiver android:name=".reminder.NoticeReceiver" android:exported="false" />
+        <!-- Only the phone itself may announce a new message. -->
+        <receiver
+            android:name=".bank.MessageReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hands a downloaded update to Android's installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
         <!-- The model runner's usage reports, which this app has no use for. -->
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
