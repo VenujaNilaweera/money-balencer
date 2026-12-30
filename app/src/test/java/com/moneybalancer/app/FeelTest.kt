@@ -8,7 +8,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.moneybalancer.app.logic.QuickButton
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.settings.AppSettings
+import com.moneybalancer.app.ui.components.Sheet
 import com.moneybalancer.app.ui.feel.FeelsTouch
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.SHORTEST_BUZZ
@@ -62,6 +66,18 @@ class FeelTest {
         rule.onNodeWithText("nothing here").performClick()
         rule.onRoot().performTouchInput { swipeUp() }
         assertEquals(listOf(Touch.TAP, Touch.SAVED), felt)
+    }
+
+    @Test fun aTapOutsideClosesASheetAndOneInsideIsFelt() {
+        val felt = mutableListOf<Touch>()
+        val feel: (Touch) -> Unit = { felt += it }
+        var closed = 0
+        rule.setContent { FeelsTouch(feel) { Sheet({ closed++ }) { Text("inside", Modifier.clickable {}) } } }
+        rule.onNodeWithText("inside").performClick()
+        assertEquals(listOf(Touch.TAP) to 0, felt to closed)
+        rule.onNodeWithContentDescription("Close sheet").performTouchInput { click(Offset(centerX, 40f)) }
+        rule.waitForIdle()
+        assertEquals(1, closed)
     }
 
     @Test fun gymLeavesTheQuickButtonsOnce() {

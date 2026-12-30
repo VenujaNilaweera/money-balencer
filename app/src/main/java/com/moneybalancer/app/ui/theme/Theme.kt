@@ -138,8 +138,6 @@ data class MoneyColors(
     val onHeroQuiet: Color,
     /** Progress on the main card while all is well. */
     val onHeroBar: Color,
-    /** Bars that are not the point of the chart. */
-    val quietBar: Color,
     /**
      * One matte colour per kind of spending, the same on every chart. White reads on all of them.
      * They are too many to tell apart by colour alone, so a symbol or a name always stands with them.
@@ -163,7 +161,6 @@ private val LightMoney = MoneyColors(
     onHero = Color.White,
     onHeroQuiet = Color(0xFFB9CDC4),
     onHeroBar = Color(0xFFA9D3BE),
-    quietBar = Color(0xFF468E6E),
     categories = mapOf(
         Category.FOOD to Color(0xFFBF5520), Category.GROCERIES to Color(0xFF667526), Category.TRANSPORT to Color(0xFF3A6A8C),
         Category.BILLS to Color(0xFF2B6650), Category.PHONE to Color(0xFF25787C), Category.EDUCATION to Color(0xFF5D5C98),
@@ -186,7 +183,6 @@ private val DarkMoney = MoneyColors(
     onHero = Color.White,
     onHeroQuiet = Color(0xFFBCD2C8),
     onHeroBar = Color(0xFFA9D3BE),
-    quietBar = Color(0xFF528C75),
     categories = mapOf(
         Category.FOOD to Color(0xFFBF5520), Category.GROCERIES to Color(0xFF69792A), Category.TRANSPORT to Color(0xFF3F749A),
         Category.BILLS to Color(0xFF33795F), Category.PHONE to Color(0xFF287F83), Category.EDUCATION to Color(0xFF6A69AB),

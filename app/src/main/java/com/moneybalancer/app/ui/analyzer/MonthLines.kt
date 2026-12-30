@@ -16,10 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,13 +39,12 @@ import com.moneybalancer.app.ui.theme.moneyColors
 
 /** Spending over six months, and money in beside it if any was noted. Tapping a month shows its figures. */
 @Composable
-internal fun MonthLines(months: List<MonthLine>, modifier: Modifier = Modifier) {
-    var chosen by rememberSaveable { mutableIntStateOf(months.lastIndex) }
+internal fun MonthLines(months: List<MonthLine>, chosen: Int, modifier: Modifier = Modifier, onChoose: (Int) -> Unit) {
     val feel = LocalFeel.current
     val scheme = MaterialTheme.colorScheme
     val inColor = moneyColors.good
     val outColor = moneyColors.out
-    val month = months[chosen.coerceIn(months.indices)]
+    val month = months[chosen]
     val hasIncome = months.any { it.inCents > 0 }
     val highest = months.maxOf { maxOf(it.inCents, it.outCents) }.coerceAtLeast(1)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -81,7 +76,7 @@ internal fun MonthLines(months: List<MonthLine>, modifier: Modifier = Modifier) 
                 val isChosen = i == chosen
                 Box(
                     Modifier.weight(1f).clip(CircleShape).background(if (isChosen) moneyColors.hero else Color.Transparent)
-                        .selectable(isChosen, role = Role.Tab) { feel(Touch.PICK); chosen = i }.heightIn(min = 40.dp)
+                        .selectable(isChosen, role = Role.Tab) { feel(Touch.PICK); onChoose(i) }.heightIn(min = 40.dp)
                         .semantics { contentDescription = monthName(m.month) },
                     contentAlignment = Alignment.Center,
                 ) {

@@ -13,14 +13,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,6 +51,7 @@ import com.moneybalancer.app.ui.components.EntryBadge
 import com.moneybalancer.app.ui.components.MainButton
 import com.moneybalancer.app.ui.components.dayLabel
 import com.moneybalancer.app.ui.components.timeLabel
+import com.moneybalancer.app.ui.components.Sheet
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
 import com.moneybalancer.app.ui.feel.feelsTaps
@@ -82,10 +80,9 @@ class WaitingAnswers(
 )
 
 /** Asks about one thing at a time. Pulled down, it is asked again the next time the app is opened. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WaitingSheet(first: Waiting, more: Int, answers: WaitingAnswers, onPutAway: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onPutAway, modifier = Modifier.feelsTaps(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Sheet(onPutAway) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

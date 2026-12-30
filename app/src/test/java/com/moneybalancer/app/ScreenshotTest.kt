@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -64,6 +65,7 @@ import com.moneybalancer.app.model.Warning
 import com.moneybalancer.app.model.Way
 import com.moneybalancer.app.ui.MoneyAppUi
 import com.moneybalancer.app.ui.components.NameBadge
+import com.moneybalancer.app.ui.components.monthName
 import com.moneybalancer.app.ui.lock.LockScreen
 import com.moneybalancer.app.ui.scan.CameraScreen
 import com.moneybalancer.app.ui.theme.MoneyTheme
@@ -141,8 +143,9 @@ class ScreenshotTest {
 
     private fun tab(name: String) = rule.onNode(hasContentDescription(name) and isSelectable()).performClick()
     private val list get() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).let { all ->
-        // The tabs beside the open one are built as well.
-        all[all.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.width > 0f && it.positionInRoot.x == 0f }]
+        // The tabs beside the open one are built as well, some of them later. The id stays when their number changes.
+        val open = all.fetchSemanticsNodes().first { it.boundsInRoot.width > 0f && it.positionInRoot.x == 0f }.id
+        rule.onNode(SemanticsMatcher("is the open list") { it.id == open })
     }
 
     private fun waitFor(text: String) = rule.waitUntil(30_000) {
@@ -161,6 +164,41 @@ class ScreenshotTest {
         rule.onNodeWithText("Plan ahead").performClick(); shoot("$prefix-plan")
         tab("Budgets"); shoot("$prefix-budgets")
     }
+
+    /** Nine invented weeks, for the charts. */
+    private fun weeks() = state(
+        (0L..62).flatMap { ago ->
+            listOfNotNull(
+                txn(180.0 + ago * 37 % 260, FOOD, "Lunch", ago, "12:30"),
+                if (ago % 7 < 5) txn(240.0, TRANSPORT, "Bus", ago, "07:30") else null,
+                if (ago % 5 == 2L) txn(900.0 + ago * 71 % 800, GROCERIES, "Keells", ago, "18:30") else null,
+                if (ago % 9 == 4L) txn(650.0 + ago * 13 % 500, FUN, "Movie", ago, "19:00") else null,
+                if (ago % 30 == 10L) txn(2_990.0, BILLS, "Wi-Fi", ago, "09:00") else null,
+            )
+        } + txn(1_190.0, PHONE, "Dialog data card", 3, "08:05"),
+    )
+
+    /** The Analyzer's bars, on their own and next to the time before. */
+    private fun charts(prefix: String) {
+        rule.setContent { App(weeks()) }
+        tab("Analyzer"); shoot("$prefix")
+        fun show(text: String) {
+            list.performScrollToNode(hasText(text, substring = true))
+            // Out from under the tab bar.
+            list.performTouchInput { down(center); repeat(8) { moveBy(Offset(0f, -height / 20f)) }; advanceEventTime(300); up() }
+            rule.waitForIdle()
+        }
+        val monthTick = "Compare with ${monthName(YearMonth.now().minusMonths(1))}"
+        show("Compare with last week"); shoot("$prefix-week")
+        rule.onNodeWithText("Compare with last week").performClick(); rule.waitForIdle(); shoot("$prefix-week-compared")
+        show(monthTick); rule.onNodeWithText(monthTick).performClick(); rule.waitForIdle(); shoot("$prefix-month-compared")
+        rule.onAllNodes(hasContentDescription("8–14: ", substring = true)).onLast().performClick()
+        show(monthTick); shoot("$prefix-month-tapped")
+    }
+
+    @Test fun chartsLight() = charts("charts")
+    @Test @Config(qualifiers = "+night") fun chartsDark() = charts("charts-dark")
+    @Test @Config(fontScale = 1.6f, qualifiers = "w360dp-h740dp-xhdpi") fun chartsBig() = charts("charts-big")
 
     /** Two days of an invented way to work. */
     private fun travels() = full().copy(

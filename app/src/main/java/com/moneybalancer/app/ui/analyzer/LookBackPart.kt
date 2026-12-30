@@ -23,12 +23,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,8 +51,10 @@ import com.moneybalancer.app.logic.Span
 import com.moneybalancer.app.logic.dearestDays
 import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.logic.lookBack
+import com.moneybalancer.app.logic.monthInWeeks
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.ui.bar.barSpace
 import com.moneybalancer.app.ui.components.BigAmount
 import com.moneybalancer.app.ui.components.CategoryTile
@@ -64,7 +64,9 @@ import com.moneybalancer.app.ui.components.Meter
 import com.moneybalancer.app.ui.components.NameAndAmount
 import com.moneybalancer.app.ui.components.Panel
 import com.moneybalancer.app.ui.components.SectionTitle
+import com.moneybalancer.app.ui.components.Sheet
 import com.moneybalancer.app.ui.components.dayLabel
+import com.moneybalancer.app.ui.components.monthName
 import com.moneybalancer.app.ui.components.shortDate
 import com.moneybalancer.app.ui.components.tabular
 import com.moneybalancer.app.ui.feel.LocalFeel
@@ -78,9 +80,9 @@ import kotlin.math.abs
 
 private enum class When(val label: String) { THIS_MONTH("This month"), LAST_MONTH("Last month"), THREE_MONTHS("3 months"), PICKED("Dates") }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LookBackPart(state: UiState, onOpen: (Txn) -> Unit) {
+internal fun LookBackPart(state: UiState, settings: AppSettings, onOpen: (Txn) -> Unit) {
     val today = state.today
     val feel = LocalFeel.current
     var time by rememberSaveable { mutableStateOf(When.THIS_MONTH) }
@@ -91,6 +93,7 @@ internal fun LookBackPart(state: UiState, onOpen: (Txn) -> Unit) {
     var unticked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var chosen by rememberSaveable { mutableStateOf<Category?>(null) }
     var opened by rememberSaveable { mutableStateOf<Category?>(null) }
+    var monthsAgo by rememberSaveable { mutableIntStateOf(0) }
 
     val month = YearMonth.from(today)
     val span = when (time) {
@@ -101,6 +104,8 @@ internal fun LookBackPart(state: UiState, onOpen: (Txn) -> Unit) {
     }
     val ticked = if (unticked.isEmpty()) null else Category.entries.filter { it.name !in unticked }.toSet()
     val back = remember(state.txns, span, ticked, today) { lookBack(state.txns, span, ticked, today) }
+    val weeksOf = back.months[(back.months.lastIndex - monthsAgo).coerceAtLeast(0)].month
+    val weeks = remember(state.txns, weeksOf, ticked, today) { monthInWeeks(state.txns, weeksOf, ticked, today) }
     val shown = back.slices.filter { it.category.name !in unticked }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, barSpace)) {
@@ -171,24 +176,29 @@ internal fun LookBackPart(state: UiState, onOpen: (Txn) -> Unit) {
                     }
                 }
             }
-            if (back.bars.isNotEmpty()) {
-                item {
-                    SectionTitle(if (back.bars.size == 7 && span.to == today) "Last 7 days" else "Week by week")
-                    Panel { SpendChart(back.bars, Modifier.padding(16.dp)) }
-                }
+        }
+        back.bars?.let { bars ->
+            if (state.txns.isNotEmpty()) item {
+                val isWeek = span.to == today
+                SectionTitle(if (isWeek) "Last 7 days" else "Week by week")
+                Panel { SpendChart(bars, if (isWeek) "last week" else "the days before", settings.compareWeeks, settings::compareWeeks) }
             }
         }
         if (state.txns.isNotEmpty()) {
             item {
                 SectionTitle("Month by month")
-                Panel { MonthLines(back.months, Modifier.padding(16.dp)) }
+                Panel { MonthLines(back.months, back.months.indexOfFirst { it.month == weeksOf }, Modifier.padding(16.dp)) { monthsAgo = back.months.lastIndex - it } }
+            }
+            item {
+                SectionTitle("The weeks of ${monthName(weeksOf)}")
+                Panel { SpendChart(weeks, monthName(weeksOf.minusMonths(1)), settings.compareMonths, settings::compareMonths) }
             }
         }
     }
 
     if (isPicking) PickSpan(span, today, onPick = { from = it.from.toEpochDay(); to = it.to.toEpochDay(); time = When.PICKED; isPicking = false }) { isPicking = false }
     opened?.let { category ->
-        ModalBottomSheet(modifier = Modifier.feelsTaps(), onDismissRequest = { opened = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Sheet({ opened = null }) {
             CategoryDetails(state.txns, category, span) { opened = null; onOpen(it) }
         }
     }

@@ -38,8 +38,25 @@ data class Span(val from: LocalDate, val to: LocalDate) {
 }
 
 data class Slice(val category: Category, val cents: Long, val percent: Int, val beforeCents: Long)
-/** One bar: a day, or a few days together. */
-data class SpendBar(val label: String, val cents: Long)
+/** What went on one kind of spending within a bar. */
+data class BarPart(val category: Category, val cents: Long)
+
+/** One bar: a day, or a few days together, with the same days of the period before. Both are split by category. */
+data class SpendBar(val label: String, val parts: List<BarPart>, val before: List<BarPart>) {
+    val cents get() = parts.sumOf { it.cents }
+    val beforeCents get() = before.sumOf { it.cents }
+}
+
+data class SpendBars(
+    val bars: List<SpendBar>,
+    /** What the period before had cost by the same day, so a month so far isn't held against a whole one. */
+    val beforeCents: Long,
+    /** Every category in the bars, the one with the most money first. Bars are stacked in this order. */
+    val categories: List<Category>,
+) {
+    val cents get() = bars.sumOf { it.cents }
+}
+
 data class MonthLine(val month: YearMonth, val inCents: Long, val outCents: Long)
 
 data class LookBack(
@@ -48,8 +65,8 @@ data class LookBack(
     val beforeCents: Long?,
     /** Every category with spending, most first, ticked or not. */
     val slices: List<Slice>,
-    /** The last seven days of a month so far, the weeks of another month, and nothing for longer spans. */
-    val bars: List<SpendBar>,
+    /** The last seven days when the span ends today, otherwise its weeks. Null for whole months and long spans. */
+    val bars: SpendBars?,
     val months: List<MonthLine>,
     val findings: List<String>,
 )
@@ -74,9 +91,10 @@ fun lookBack(txns: List<Txn>, span: Span, ticked: Set<Category>?, today: LocalDa
         beforeCents = before.filter(::counts).sumOf { it.amountCents }.takeIf { hasBefore },
         slices = slices,
         bars = when {
-            span.days > 31 -> emptyList()
-            today in span && span.days >= 7 || span.to == today -> lastSevenDays(spent.filter(::counts), today)
-            else -> weeksOf(now.filter(::counts), span)
+            span.to == today -> lastSevenDays(spent.filter(::counts), today)
+            // [monthInWeeks] shows a month.
+            span.days > 31 || span.from.dayOfMonth == 1 && span.to == YearMonth.from(span.from).atEndOfMonth() -> null
+            else -> weeksOf(spent.filter(::counts), span)
         },
         months = (5L downTo 0L).map { ago ->
             val month = last.minusMonths(ago)
@@ -91,16 +109,61 @@ fun lookBack(txns: List<Txn>, span: Span, ticked: Set<Category>?, today: LocalDa
     )
 }
 
-private fun lastSevenDays(spent: List<Txn>, today: LocalDate) = (6L downTo 0L).map { ago ->
-    val date = today.minusDays(ago)
-    SpendBar(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), spent.spentOn(date))
+/** Next to each day stands the same weekday of the week before. */
+private fun lastSevenDays(spent: List<Txn>, today: LocalDate) = barsOf(
+    spent, today,
+    (6L downTo 0L).map { ago ->
+        val date = today.minusDays(ago)
+        Triple(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), listOf(date), listOf(date.minusDays(7)))
+    },
+)
+
+private fun weeksOf(spent: List<Txn>, span: Span): SpendBars {
+    val before = span.before
+    return barsOf(
+        spent, span.to,
+        (0L until span.days).chunked(7).map { days ->
+            val dates = days.map(span.from::plusDays)
+            Triple(weekLabel(dates), dates, days.map(before.from::plusDays).filter { it <= before.to })
+        },
+    )
 }
 
-private fun weeksOf(spent: List<Txn>, span: Span) =
-    generateSequence(span.from) { it.plusDays(1) }.takeWhile { it <= span.to }.chunked(7).map { days ->
-        val label = if (days.size == 1) "${days[0].dayOfMonth}" else "${days.first().dayOfMonth}–${days.last().dayOfMonth}"
-        SpendBar(label, spent.filter { it.date in days }.sumOf { it.amountCents })
-    }.toList()
+/**
+ * All of [month] in weeks from the 1st on, each next to the same days of the month before.
+ * Only [ticked] categories count; null means all of them.
+ */
+fun monthInWeeks(txns: List<Txn>, month: YearMonth, ticked: Set<Category>?, today: LocalDate): SpendBars {
+    val old = month.minusMonths(1)
+    return barsOf(
+        txns.filter { it.category.type == TxnType.EXPENSE && (ticked == null || it.category in ticked) }, today,
+        (1..month.lengthOfMonth()).chunked(7).map { days ->
+            val dates = days.map(month::atDay)
+            // The last days of a longer month before count with its last week.
+            val last = if (days.last() == month.lengthOfMonth()) old.lengthOfMonth() else minOf(days.last(), old.lengthOfMonth())
+            Triple(weekLabel(dates), dates, (days.first()..last).map(old::atDay))
+        },
+    )
+}
+
+private fun weekLabel(days: List<LocalDate>) =
+    if (days.size == 1) "${days[0].dayOfMonth}" else "${days.first().dayOfMonth}–${days.last().dayOfMonth}"
+
+private fun barsOf(spent: List<Txn>, until: LocalDate, columns: List<Triple<String, List<LocalDate>, List<LocalDate>>>): SpendBars {
+    val byDate = spent.groupBy { it.date }
+    fun on(days: List<LocalDate>) = days.flatMap { byDate[it].orEmpty() }.groupBy { it.category }.mapValues { (_, l) -> l.sumOf { it.amountCents } }
+    val sums = columns.map { (label, days, before) -> Triple(label, on(days), on(before)) }
+    fun total(of: (Triple<String, Map<Category, Long>, Map<Category, Long>>) -> Map<Category, Long>, category: Category) = sums.sumOf { of(it)[category] ?: 0 }
+    val order = sums.flatMap { it.second.keys + it.third.keys }.distinct()
+        .sortedWith(compareByDescending<Category> { c -> total({ it.second }, c) }.thenByDescending { c -> total({ it.third }, c) })
+    fun parts(of: Map<Category, Long>) = order.mapNotNull { c -> of[c]?.let { BarPart(c, it) } }
+    val now = columns.flatMap { it.second }
+    val before = columns.flatMap { it.third }
+    // A period that is still running is compared by as many days as have passed.
+    val passed = now.count { it <= until }
+    val fair = if (passed == now.size) before else before.sorted().take(passed)
+    return SpendBars(sums.map { (label, a, b) -> SpendBar(label, parts(a), parts(b)) }, on(fair).values.sum(), order)
+}
 
 /** Up to three plain sentences, the most useful first. Small differences aren't worth a sentence. */
 private fun findings(now: List<Txn>, before: List<Txn>, span: Span, hasBefore: Boolean, today: LocalDate): List<String> = buildList {

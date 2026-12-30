@@ -20,12 +20,10 @@ import com.moneybalancer.app.R
 import com.moneybalancer.app.logic.numberWordsToDigits
 import com.moneybalancer.app.ui.components.*
 import com.moneybalancer.app.ui.components.rememberPermission
-import com.moneybalancer.app.ui.feel.feelsTaps
 import com.moneybalancer.app.voice.Speech
 import com.moneybalancer.app.voice.listen
 
 /** Listens for one spoken entry, such as "bus fifty rupees", and hands it over as text. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceSheet(onText: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -48,7 +46,7 @@ fun VoiceSheet(onText: (String) -> Unit, onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(modifier = Modifier.feelsTaps(), onDismissRequest = onDismiss) {
+    Sheet(onDismiss) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

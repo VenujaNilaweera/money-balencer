@@ -33,6 +33,9 @@ class AppSettings(context: Context) {
     /** Names of repeats the user doesn't want as routines. */
     var notRoutines by mutableStateOf(saved.getStringSet("notRoutines", null).orEmpty().toSet()); private set
     var plan by mutableStateOf(Plan.read(saved.getString("plan", null).orEmpty())); private set
+    /** The Analyzer's charts show the week or the month before beside each bar. */
+    var compareWeeks by mutableStateOf(saved.getBoolean("compareWeeks", false)); private set
+    var compareMonths by mutableStateOf(saved.getBoolean("compareMonths", false)); private set
 
     var messagesOn by mutableStateOf(saved.getBoolean("messages", false)); private set
     /** Adds what the bank reports without asking. */
@@ -79,6 +82,8 @@ class AppSettings(context: Context) {
         saved.edit { putStringSet("notRoutines", notRoutines) }
     }
     fun keepPlan(value: Plan) { plan = value; saved.edit { putString("plan", value.write()) } }
+    fun compareWeeks(on: Boolean) { compareWeeks = on; saved.edit { putBoolean("compareWeeks", on) } }
+    fun compareMonths(on: Boolean) { compareMonths = on; saved.edit { putBoolean("compareMonths", on) } }
     fun findAccounts(isDone: Boolean) { accountsFound = isDone; saved.edit { putBoolean("accountsFound", isDone) } }
     fun turnMessages(on: Boolean, from: Long) {
         messagesOn = on
@@ -102,6 +107,7 @@ class AppSettings(context: Context) {
     fun forBackup(): Map<String, String> = mapOf(
         "theme" to theme.name, "feel" to feel.name, "reminder" to "$reminderOn", "reminderAt" to "$reminderAt",
         "quick" to writeButtons(quickButtons), "notRoutines" to notRoutines.joinToString("\n"), "plan" to plan.write(),
+        "compareWeeks" to "$compareWeeks", "compareMonths" to "$compareMonths",
     )
 
     fun restore(from: Map<String, String>) {
@@ -112,6 +118,8 @@ class AppSettings(context: Context) {
         from["quick"]?.let { chooseButtons(readButtons(it)) }
         from["notRoutines"]?.lines()?.filter { it.isNotBlank() }?.forEach(::notARoutine)
         from["plan"]?.let { keepPlan(Plan.read(it)) }
+        from["compareWeeks"]?.toBooleanStrictOrNull()?.let(::compareWeeks)
+        from["compareMonths"]?.toBooleanStrictOrNull()?.let(::compareMonths)
     }
 }
 

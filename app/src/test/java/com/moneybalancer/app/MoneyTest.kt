@@ -1,5 +1,6 @@
 package com.moneybalancer.app
 
+import com.moneybalancer.app.logic.BarPart
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.DailyLimit
 import com.moneybalancer.app.logic.Span
@@ -9,6 +10,7 @@ import com.moneybalancer.app.logic.buildMonthReport
 import com.moneybalancer.app.logic.centsToInput
 import com.moneybalancer.app.logic.cleanAmountInput
 import com.moneybalancer.app.logic.formatRupees
+import com.moneybalancer.app.logic.monthInWeeks
 import com.moneybalancer.app.logic.parseCents
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
@@ -93,16 +95,45 @@ class MoneyTest {
         assertEquals(250_50L, now.spentTodayCents)
         assertEquals("340.50 over the ten days since the first entry", 34_00L, now.averageDayCents)
         assertNull("nothing was noted in November", now.previousByNowCents)
-        val bars = lookBack(txns, Span(LocalDate.of(2026, 12, 1), today), null, today).bars
+        val bars = lookBack(txns, Span(LocalDate.of(2026, 12, 1), today), null, today).bars!!.bars
         assertEquals(7, bars.size)
-        assertEquals(SpendBar("Mon", 250_50), bars.last())
-        assertEquals(SpendBar("Tue", 90_00), bars.first())
+        assertEquals(SpendBar("Mon", listOf(BarPart(Category.FOOD, 250_50)), emptyList()), bars.last())
+        assertEquals(SpendBar("Tue", listOf(BarPart(Category.FUN, 90_00)), emptyList()), bars.first())
 
         assertNull("nothing to share out", report(txns.drop(1), YearMonth.of(2026, 12)).daily)
         val past = report(txns, YearMonth.of(2026, 11))
         assertNull(past.daily)
         assertEquals("nothing had come in by the end of November", 0L, past.balanceCents)
-        assertEquals(listOf("1–7", "8–14", "15–21", "22–28", "29–30"), lookBack(txns, Span(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30)), null, today).bars.map { it.label })
+        assertEquals(listOf("1–7", "8–14", "15–21", "22–28", "29–30"), monthInWeeks(txns, YearMonth.of(2026, 11), null, today).bars.map { it.label })
+    }
+
+    @Test fun barsAreSplitByCategoryAndHeldAgainstTheSameDaysBefore() {
+        val today = LocalDate.of(2026, 12, 16) // a Wednesday
+        var id = 0L
+        fun spent(rupees: Long, category: Category, date: String) = Txn(++id, rupees * 100, category, date = LocalDate.parse(date))
+        val txns = listOf(
+            spent(300, Category.FOOD, "2026-12-16"), spent(100, Category.TRANSPORT, "2026-12-16"), spent(50, Category.FOOD, "2026-12-16"),
+            spent(700, Category.TRANSPORT, "2026-12-09"), spent(40, Category.FOOD, "2026-12-02"),
+            spent(1000, Category.BILLS, "2026-11-16"), spent(2000, Category.BILLS, "2026-11-17"), spent(5, Category.FUN, "2026-11-30"),
+            Txn(99, 9_999_00, Category.SALARY, date = today),
+        )
+        val week = lookBack(txns, Span(LocalDate.of(2026, 12, 1), today), null, today).bars!!
+        assertEquals(SpendBar("Wed", listOf(BarPart(Category.FOOD, 350_00), BarPart(Category.TRANSPORT, 100_00)), listOf(BarPart(Category.TRANSPORT, 700_00))), week.bars.last())
+        assertEquals(450_00L to 700_00L, week.cents to week.beforeCents)
+        assertEquals(listOf(Category.FOOD, Category.TRANSPORT), week.categories)
+
+        val month = monthInWeeks(txns, YearMonth.of(2026, 12), null, today)
+        assertEquals(listOf("1–7", "8–14", "15–21", "22–28", "29–31"), month.bars.map { it.label })
+        assertEquals(listOf(40_00L, 700_00L, 450_00L, 0L, 0L), month.bars.map { it.cents })
+        assertEquals("all of November is drawn", listOf(0L, 0L, 3_000_00L, 0L, 5_00L), month.bars.map { it.beforeCents })
+        assertEquals("but only its first 16 days are held against 16 days", 1_000_00L, month.beforeCents)
+        assertEquals("a month that is over, against all of the one before", 0L, monthInWeeks(txns, YearMonth.of(2026, 11), null, today).beforeCents)
+        assertEquals(40_00L + 350_00, monthInWeeks(txns, YearMonth.of(2026, 12), setOf(Category.FOOD), today).cents)
+
+        // February is shorter than January, March longer than February: no day is lost and none is made up.
+        val ends = listOf(spent(1, Category.FOOD, "2026-01-31"), spent(2, Category.FOOD, "2026-02-28"))
+        assertEquals(listOf(0L, 0L, 0L, 1_00L), monthInWeeks(ends, YearMonth.of(2026, 2), null, today).bars.map { it.beforeCents })
+        assertEquals(listOf(0L, 0L, 0L, 2_00L, 0L), monthInWeeks(ends, YearMonth.of(2026, 3), null, today).bars.map { it.beforeCents })
     }
 
     @Test fun aLimitIsSharedOutOverTheMonth() {

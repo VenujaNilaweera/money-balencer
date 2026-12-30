@@ -7,9 +7,9 @@ category, done. It also reads bills from a photo, listens to spoken entries, add
 and works out the category. Everything stays on the phone: no login, no account. It goes online only when you
 press "Check for updates".
 
-| Home | Routines | Analyzer | Plan ahead | Budgets |
-|---|---|---|---|---|
-| ![Home](docs/light-home.png) | ![Routines](docs/light-routines.png) | ![Analyzer](docs/light-analyzer.png) | ![Plan ahead](docs/light-plan.png) | ![Budgets](docs/light-budgets.png) |
+| Home | Routines | Analyzer | Weeks and months | Plan ahead | Budgets |
+|---|---|---|---|---|---|
+| ![Home](docs/light-home.png) | ![Routines](docs/light-routines.png) | ![Analyzer](docs/light-analyzer.png) | ![Weeks and months](docs/charts.png) | ![Plan ahead](docs/light-plan.png) | ![Budgets](docs/light-budgets.png) |
 
 | Compare | Calculator | Add | Koko | Settings | Dark home | Dark analyzer |
 |---|---|---|---|---|---|---|
@@ -61,6 +61,8 @@ The figures in these pictures are made up.
 - **What the month has cost so far**, today, on an average day, and against the same day last month. Income is
   optional: add the money you have and Home also says what is left for today.
 - **Look back:** any dates, any mix of categories, as bubbles, bars and months, with a few plain findings.
+  The bars of the last 7 days and of a month's weeks are split by category; a tick puts the week or month before
+  beside them, faded.
 - **Plan ahead:** next month's income, fixed payments and usual amounts. Change them, then use them as limits.
 - **Monthly limits** marked OK, Close or Over.
 - **Compare ways to travel:** what each way costs a month, which one is cheapest, and by how much. "Now" starts with

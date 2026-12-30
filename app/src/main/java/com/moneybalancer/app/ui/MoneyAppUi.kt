@@ -493,7 +493,7 @@ private fun Tabs(
                         onOpenKoko = { onOpen(Page(Kind.KOKO, kokoKey(it), it)) },
                         onNewKoko = { onOpen(Page(Kind.KOKO, ADD_KOKO_KEY)) },
                     )
-                    Tab.ANALYZER -> AnalyzerScreen(state, settings.plan, settings::keepPlan, actions::usePlan, ::openEntry)
+                    Tab.ANALYZER -> AnalyzerScreen(state, settings, actions::usePlan, ::openEntry)
                     Tab.BUDGETS -> BudgetScreen(state, actions::setBudget)
                     Tab.CALCULATOR -> CalculatorScreen(
                         state, onOpen = { onOpen(Page(Kind.COMPARISON, comparisonKey(it.id), it.id)) },
