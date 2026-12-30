@@ -5,6 +5,8 @@ import com.moneybalancer.app.backup.Backup
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Draft
+import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
@@ -38,8 +40,10 @@ interface MoneyActions {
     fun saveKoko(rounds: List<KokoRound>)
     fun deleteKoko(purchase: Long)
 
-    /** The entry a bank message would become. */
-    suspend fun entryOf(message: BankMessage): Txn
+    /** What a bank message would be saved as. */
+    suspend fun guess(message: BankMessage): Guess
+    /** The filled-in form for the message with this key, or null when it was dealt with already. */
+    suspend fun draftOf(key: String): Draft?
     fun add(message: BankMessage)
     fun ignore(message: BankMessage)
     fun turnMessages(on: Boolean)

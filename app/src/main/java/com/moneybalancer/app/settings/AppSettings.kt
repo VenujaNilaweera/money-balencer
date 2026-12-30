@@ -8,7 +8,10 @@ import androidx.core.content.edit
 import com.moneybalancer.app.logic.FIRST_BUTTONS
 import com.moneybalancer.app.logic.Plan
 import com.moneybalancer.app.logic.QuickButton
+import com.moneybalancer.app.logic.usualKey
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Draft
+import com.moneybalancer.app.model.Txn
 
 enum class ThemeChoice(val label: String) { PHONE("Same as phone"), LIGHT("Light"), DARK("Dark") }
 
@@ -37,6 +40,15 @@ class AppSettings(context: Context) {
     /** Messages up to this moment have been read. */
     var messagesReadUntil = saved.getLong("messagesUntil", 0)
         private set
+
+    /** An entry that was being typed when the app was left. */
+    var draft by mutableStateOf(saved.getString("draft", null)?.let(Draft::read)); private set
+    /** Usual expenses that the user said no to today. */
+    var usualRefused by mutableStateOf(saved.getStringSet("usualRefused", null).orEmpty().toSet()); private set
+    /** Usual expenses whose question was put away today. They stay on Home, but don't open by themselves again. */
+    var usualSeen by mutableStateOf(saved.getStringSet("usualSeen", null).orEmpty().toSet()); private set
+    /** The hint about Xiaomi's Autostart was followed or closed. */
+    var autostartDone by mutableStateOf(saved.getBoolean("autostartDone", false)); private set
 
     /** The folder picked for backups, or null when there is none yet. */
     var backupFolder by mutableStateOf(saved.getString("backupFolder", null)); private set
@@ -70,6 +82,10 @@ class AppSettings(context: Context) {
     }
     fun addMessagesThemselves(on: Boolean) { messagesAddThemselves = on; saved.edit { putBoolean("messagesAuto", on) } }
     fun messagesRead(until: Long) { messagesReadUntil = until; saved.edit { putLong("messagesUntil", until) } }
+    fun keepDraft(value: Draft?) { draft = value; saved.edit { putString("draft", value?.write()) } }
+    fun refuseUsual(entries: List<Txn>) { usualRefused = todaysKeys(usualRefused, entries); saved.edit { putStringSet("usualRefused", usualRefused) } }
+    fun usualSeen(entries: List<Txn>) { usualSeen = todaysKeys(usualSeen, entries); saved.edit { putStringSet("usualSeen", usualSeen) } }
+    fun finishAutostart() { autostartDone = true; saved.edit { putBoolean("autostartDone", true) } }
     fun chooseBackupFolder(uri: String) { backupFolder = uri; saved.edit { putString("backupFolder", uri) } }
     fun backupDone(at: Long, worked: Boolean) {
         backupFailed = !worked
@@ -92,6 +108,12 @@ class AppSettings(context: Context) {
         from["notRoutines"]?.lines()?.filter { it.isNotBlank() }?.forEach(::notARoutine)
         from["plan"]?.let { keepPlan(Plan.read(it)) }
     }
+}
+
+/** Adds [entries] and forgets those of earlier days, whose keys begin with another date. */
+private fun todaysKeys(before: Set<String>, entries: List<Txn>): Set<String> {
+    val day = entries.firstOrNull()?.date?.toString() ?: return before
+    return before.filter { it.startsWith(day) }.toSet() + entries.map { it.usualKey }
 }
 
 private inline fun <reified T : Enum<T>> oneOf(name: String?, otherwise: T): T = enumValues<T>().find { it.name == name } ?: otherwise

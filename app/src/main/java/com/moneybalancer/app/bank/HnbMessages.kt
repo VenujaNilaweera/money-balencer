@@ -66,6 +66,14 @@ private fun tidyPlace(place: String) = place.substringBefore(" - ").replace(Rege
     .replace(Regex("\\s+"), " ").trim(' ', ',', '.', '-', '*').lowercase()
     .split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }.take(40)
 
+private val BANK_WORDS = setOf(
+    "ceft", "slips", "lankaqr", "transfer", "transfers", "trf", "tfr", "fund", "funds", "mobile", "online", "internet", "web", "banking", "bank", "payment", "payments",
+    "pay", "payee", "bill", "pos", "card", "debit", "credit", "other", "others", "cash", "cheque", "deposit", "txn", "transaction", "ref", "reference", "hnb", "solo", "from", "the", "and", "for",
+)
+
+/** Whether the bank only says how it was paid, such as "CEFT Transfer 0042", and not where. */
+fun isVague(place: String) = place.lowercase().split(Regex("[^\\p{L}]+")).none { it.length >= 3 && it !in BANK_WORDS }
+
 /** The entry a message is about, when it is already there: typed in, scanned, or added by a routine. */
 fun entryFor(message: BankMessage, txns: List<Txn>): Txn? = txns
     .filter { it.amountCents == message.amountCents && (it.category.type == TxnType.INCOME) == message.isMoneyIn && !it.origin.startsWith("sms:") }

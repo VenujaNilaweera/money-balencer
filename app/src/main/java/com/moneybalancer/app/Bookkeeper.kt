@@ -3,6 +3,7 @@ package com.moneybalancer.app
 import com.moneybalancer.app.backup.AllData
 import com.moneybalancer.app.backup.BackupFolder
 import com.moneybalancer.app.bank.Inbox
+import com.moneybalancer.app.bank.isVague
 import com.moneybalancer.app.bank.matched
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.named
@@ -11,6 +12,8 @@ import com.moneybalancer.app.logic.upcoming
 import com.moneybalancer.app.logic.whatIsDue
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.FROM_BANK
+import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
@@ -70,39 +73,62 @@ class Bookkeeper(private val app: MoneyApp) {
         val new = matched(messages.distinctBy { it.key }.filter { it.key !in known }, dao.txns().first(), before)
         dao.addMessages(new)
         new.filter { it.state == MessageState.NEW }.forEach { message ->
-            if (settings.messagesAddThemselves) add(message)?.let(notices::added)
-            else if (asks) notices.ask(message, entryOf(message))
+            val guess = guess(message)
+            if (settings.messagesAddThemselves && guess.isSure) add(message, guess.entry)?.let(notices::added)
+            else if (asks && !app.isOnScreen) notices.ask(message, guess) // the open app asks by itself
         }
     }
 
     /** Turns a message into an entry. Null when it was dealt with in the meantime. */
-    suspend fun add(message: BankMessage): Txn? {
-        val now = dao.bankMessages().first().find { it.key == message.key }
-        if (now?.state != MessageState.NEW) return null
-        val txn = entryOf(message)
-        val id = dao.save(txn)
-        dao.setMessageState(message.key, MessageState.ADDED, id)
-        return txn.copy(id = id)
+    suspend fun add(message: BankMessage, entry: Txn? = null): Txn? {
+        notices.clearPayment(message.key)
+        return dao.addFromMessage(message.key, entry ?: guess(message).entry)
     }
 
-    suspend fun addByKey(key: String): Txn? = dao.bankMessages().first().find { it.key == key }?.let { add(it) }
+    suspend fun addByKey(key: String): Txn? = waiting(key)?.let { add(it) }
 
-    suspend fun ignore(key: String) = dao.setMessageState(key, MessageState.IGNORED)
+    /** The user filled in the form for a payment and saved it as entry [id]. */
+    suspend fun addedAs(key: String, id: Long) {
+        notices.clearPayment(key)
+        dao.setMessageState(key, MessageState.ADDED, id)
+    }
 
-    /** The entry a message would become, named and sorted like a scanned bill. */
-    suspend fun entryOf(message: BankMessage): Txn {
+    suspend fun ignore(key: String) {
+        notices.clearPayment(key)
+        dao.setMessageState(key, MessageState.IGNORED)
+    }
+
+    /** A payment that hasn't been added or left out yet. */
+    suspend fun waiting(key: String): BankMessage? = dao.bankMessages().first().find { it.key == key && it.state == MessageState.NEW }
+
+    /** The entry a message would become, named and sorted like a scanned bill, or like the last payment to the same place. */
+    suspend fun guess(message: BankMessage): Guess {
         val txns = dao.txns().first()
-        val origin = "sms:${message.key}"
+        val origin = FROM_BANK + message.key
+        val isNamed = !isVague(message.place)
+        val before = if (!isNamed) emptyList() else dao.bankMessages().first()
+            .filter { it.entryId != null && it.isMoneyIn == message.isMoneyIn && it.place.equals(message.place, ignoreCase = true) }
+            .mapNotNull { known -> txns.find { it.id == known.entryId } }.sortedByDescending { it.id }
+        // Called the same twice, it is what this place is for.
+        val usualNote = before.take(2).map { it.note }.takeIf { it.size == 2 && it[0].isNotBlank() && it[0] == it[1] && !it[0].endsWith(message.place, true) }?.first()
         if (message.isMoneyIn) {
-            val category = app.sorter.suggest(message.place, TxnType.INCOME, txns).category ?: Category.OTHER_INCOME
-            return Txn(0, message.amountCents, category, message.place, message.date, message.time, origin)
+            val category = before.firstOrNull()?.category ?: app.sorter.suggest(message.place, TxnType.INCOME, txns).category
+            val note = usualNote ?: if (isNamed) message.place else ""
+            return Guess(
+                Txn(0, message.amountCents, category ?: Category.OTHER_INCOME, note, message.date, message.time, origin),
+                isSure = isNamed && category != null, message.place,
+            )
         }
         val receipt = Receipt(
             cents = message.amountCents, amountLine = null, amountIsTotal = true, amountHasCents = true,
             date = message.date, time = message.time, shop = message.place.ifBlank { null }, allText = message.place,
         )
-        val named = receipt.named(categoryOf(receipt, txns))
-        return Txn(0, message.amountCents, named.category ?: Category.OTHER_EXPENSE, named.title, message.date, message.time, origin)
+        val named = receipt.named(if (isNamed) before.firstOrNull()?.category ?: categoryOf(receipt, txns) else null)
+        val note = usualNote ?: if (isNamed) named.title else ""
+        return Guess(
+            Txn(0, message.amountCents, named.category ?: Category.OTHER_EXPENSE, note, message.date, message.time, origin),
+            isSure = isNamed && named.category != null, message.place,
+        )
     }
 
     /** What was chosen for this shop before, else what the bill's words say, else the closest in meaning. */

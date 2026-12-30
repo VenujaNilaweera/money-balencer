@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalConfiguration
@@ -40,6 +42,8 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.moneybalancer.app.R
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.centsToInput
@@ -48,8 +52,10 @@ import com.moneybalancer.app.logic.named
 import com.moneybalancer.app.logic.parseCents
 import com.moneybalancer.app.logic.parseQuickEntry
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
+import com.moneybalancer.app.model.date
 import com.moneybalancer.app.model.minuteOfDay
 import com.moneybalancer.app.model.timeAt
 import com.moneybalancer.app.sorter.Suggestion
@@ -84,6 +90,8 @@ fun EntryScreen(
     startText: String,
     /** The category of a new entry that began from a quick button. */
     startCategory: Category?,
+    /** What the form is filled in with: a payment from the bank, a usual expense, or what was typed last time. */
+    start: Draft?,
     /** The month on show. A new entry in a past month starts on its last day. */
     month: YearMonth,
     suggest: suspend (String, TxnType?, Receipt?) -> Suggestion,
@@ -91,32 +99,37 @@ fun EntryScreen(
     tripName: (LocalDateTime) -> String,
     onScan: () -> Unit,
     onSpeak: () -> Unit,
+    /** The app was left with something typed here that isn't saved. */
+    onLeave: (Draft) -> Unit,
+    /** Whether closing it now would lose something. */
+    onTyping: (Boolean) -> Unit,
     onSave: (Txn) -> Unit,
     onDelete: (Txn) -> Unit,
     onClose: () -> Unit,
 ) {
     val isNew = existing == null && receipt == null
-    val firstDate = existing?.date ?: receipt?.date
+    val firstDate = existing?.date ?: receipt?.date ?: start?.date
         ?: LocalDate.now().let { if (month < YearMonth.from(it)) month.atEndOfMonth() else it }
-    val firstNote = existing?.note ?: receipt?.title.orEmpty()
+    val firstNote = existing?.note ?: receipt?.title ?: start?.text.orEmpty()
 
     var amount by rememberSaveable {
-        mutableStateOf((existing?.amountCents ?: receipt?.cents)?.let(::centsToInput) ?: "")
+        mutableStateOf((existing?.amountCents ?: receipt?.cents)?.let(::centsToInput) ?: start?.amount.orEmpty())
     }
     // Once the amount is typed in its own field, numbers in the note are just part of the note.
-    var amountTyped by rememberSaveable { mutableStateOf(!isNew) }
+    var amountTyped by rememberSaveable { mutableStateOf(!isNew || !start?.amount.isNullOrEmpty()) }
     var text by rememberSaveable { mutableStateOf(firstNote) }
     var epochDay by rememberSaveable { mutableStateOf(firstDate.toEpochDay()) }
     var minutes by rememberSaveable {
         val time = when {
             existing != null -> existing.time
             receipt != null -> receipt.time
+            start != null -> start.minutes?.let(::timeAt)
             else -> LocalTime.now().takeIf { firstDate == LocalDate.now() }
         }
         mutableStateOf(time?.minuteOfDay ?: NO_TIME)
     }
-    var dateChosen by rememberSaveable { mutableStateOf(false) }
-    var timeChosen by rememberSaveable { mutableStateOf(!isNew) }
+    var dateChosen by rememberSaveable { mutableStateOf(start != null) }
+    var timeChosen by rememberSaveable { mutableStateOf(!isNew || start != null) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf<EntryDialog?>(null) }
 
@@ -124,8 +137,8 @@ fun EntryScreen(
     val note = if (isNew && !amountTyped) line.note else text.trim()
 
     // What the user picked themselves; null leaves the decision to the suggestion.
-    var chosenType by rememberSaveable { mutableStateOf((existing?.category ?: startCategory)?.type) }
-    var chosenCategory by rememberSaveable { mutableStateOf(existing?.category ?: startCategory) }
+    var chosenType by rememberSaveable { mutableStateOf((existing?.category ?: start?.category ?: startCategory)?.type ?: start?.type) }
+    var chosenCategory by rememberSaveable { mutableStateOf(existing?.category ?: start?.category ?: startCategory) }
     // Null until the first answer, which takes a moment while the model loads.
     val suggestion by produceState<Suggestion?>(null, note, chosenType) {
         value = suggest(note, chosenType, receipt)
@@ -150,13 +163,19 @@ fun EntryScreen(
 
     val focus = LocalFocusManager.current
     val feel = LocalFeel.current
+    fun draft() = Draft(
+        amount, text, chosenType, chosenCategory, epochDay, minutes.takeIf { it != NO_TIME }, start?.origin.orEmpty(), start?.place.orEmpty(), isTyped = true,
+    )
     val hasChanges = when {
+        isNew && start != null -> start.isTyped || draft() != start.copy(isTyped = true)
         isNew -> amount.isNotEmpty() || text.isNotBlank()
         receipt != null -> true // the photo is gone, so closing would mean scanning again
         else -> amount != centsToInput(existing!!.amountCents) || note != existing.note ||
             category != existing.category || epochDay != existing.date.toEpochDay() ||
             minutes != (existing.time?.minuteOfDay ?: NO_TIME)
     }
+    LaunchedEffect(hasChanges) { onTyping(hasChanges) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (existing == null && hasChanges) onLeave(draft()) }
     fun close() {
         if (hasChanges) dialog = EntryDialog.DISCARD else onClose()
     }
@@ -181,7 +200,7 @@ fun EntryScreen(
                 note = name,
                 date = date,
                 time = time,
-                origin = existing?.origin.orEmpty(),
+                origin = existing?.origin ?: start?.origin.orEmpty(),
             ),
         )
     }
@@ -246,14 +265,15 @@ fun EntryScreen(
                     text = amount,
                     onChange = { amount = it; amountTyped = it.isNotEmpty() },
                     error = if (showErrors && parseCents(amount) == null) "Enter an amount above zero" else null,
-                    startsFocused = isNew && (startText.isEmpty() || startCategory != null),
+                    startsFocused = isNew && start == null && (startText.isEmpty() || startCategory != null),
                     onNext = { focus.moveFocus(FocusDirection.Down) },
                 )
                 if (receipt != null) ReceiptNotes(receipt, twin)
+                if (start?.messageKey != null) BankNote(start.place)
                 OutlinedTextField(
                     value = text,
                     onValueChange = { onText(it) },
-                    label = { Text(if (isNew) "What for? You can type “bus 50” here" else "What was it for?") },
+                    label = { Text(if (isNew && start == null) "What for? You can type “bus 50” here" else "What was it for?") },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -282,6 +302,7 @@ fun EntryScreen(
                         else -> "Which category?"
                     },
                     detail = when {
+                        chosenCategory != null && chosenCategory == start?.category && start?.isTyped == false -> null // the app's guess
                         chosenCategory != null ->
                             "Your choice. It will be remembered for this note.".takeIf { existing == null && note.isNotEmpty() }
                         category != null -> suggestion?.why
@@ -355,6 +376,16 @@ fun EntryScreen(
         )
         null -> Unit
     }
+}
+
+/** Says which payment this is, since the bank's name for a shop can be cryptic. */
+@Composable
+private fun BankNote(place: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Icon(painterResource(R.drawable.ic_sms), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        if (place.isBlank()) "From your bank's message" else "Your bank says: $place",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private enum class EntryDialog { DATE, TIME, DELETE, DISCARD }

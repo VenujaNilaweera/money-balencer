@@ -15,23 +15,29 @@ import com.moneybalancer.app.MoneyApp
 import com.moneybalancer.app.R
 import com.moneybalancer.app.logic.Upcoming
 import com.moneybalancer.app.logic.formatRupees
-import com.moneybalancer.app.logic.missingTrips
+import com.moneybalancer.app.logic.usualKey
+import com.moneybalancer.app.logic.usualToday
 import com.moneybalancer.app.model.BankMessage
+import com.moneybalancer.app.model.Guess
+import com.moneybalancer.app.model.title
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.update.Release
 import com.moneybalancer.app.update.UpdateService
 import com.moneybalancer.app.update.UpdateState
-import java.time.LocalDateTime
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Channel(val label: String, val importance: Int = NotificationManager.IMPORTANCE_DEFAULT) {
-    DAILY("Daily reminder"), BOOKED("Added by itself"), SOON("Payments coming up"), BANK("Bank messages"),
+    DAILY("Daily reminder"), BOOKED("Added by itself"), SOON("Payments coming up"), PAYMENT("Bank payments", NotificationManager.IMPORTANCE_HIGH),
     UPDATE("App update"), DOWNLOAD("Update download", NotificationManager.IMPORTANCE_LOW),
 }
 
 private const val UNDO = "UNDO"
-private const val ADD_TRIPS = "ADD_TRIPS"
+private const val ADD_USUAL = "ADD_USUAL"
+private const val NOT_TODAY = "NOT_TODAY"
 private const val ADD_MESSAGE = "ADD_MESSAGE"
 private const val IGNORE_MESSAGE = "IGNORE_MESSAGE"
 
@@ -39,10 +45,14 @@ private const val IGNORE_MESSAGE = "IGNORE_MESSAGE"
 class Notices(private val context: Context) {
     private val phone = NotificationManagerCompat.from(context)
 
-    fun daily(spentCents: Long, missing: List<Txn>) {
-        val (title, text) = reminderText(spentCents, missing)
-        show(Channel.DAILY, "daily", title, text, MainActivity.ADD_ENTRY) {
-            if (missing.isNotEmpty()) addAction(0, if (missing.size == 1) "Add it" else "Add both", does(ADD_TRIPS, "daily"))
+    /** [usual] is what is bought on most days but isn't noted today. */
+    fun daily(spentCents: Long, usual: List<Txn>) {
+        val (title, text) = reminderText(spentCents, usual)
+        show(Channel.DAILY, "daily", title, text, if (usual.isEmpty()) MainActivity.ADD_ENTRY else MainActivity.USUAL) {
+            if (usual.isEmpty()) return@show
+            val keys = usual.joinToString("\n") { it.usualKey }
+            addAction(0, if (usual.size == 1) "Add it" else "Add all", does(ADD_USUAL, "daily", keys))
+            addAction(0, "Not today", does(NOT_TODAY, "daily", keys))
         }
     }
 
@@ -61,15 +71,22 @@ class Notices(private val context: Context) {
         show(Channel.SOON, "soon", "$names tomorrow", "$total will be added by itself. Tap to change it.")
     }
 
-    fun ask(message: BankMessage, entry: Txn) {
-        val tag = "bank${message.key}"
-        val amount = formatRupees(message.amountCents)
-        val title = if (message.isMoneyIn) "$amount came in" else "You paid $amount"
-        show(Channel.BANK, tag, title, "${entry.note.ifBlank { "No name given" }}. Add it to ${entry.category.label}?") {
-            addAction(0, "Add", does(ADD_MESSAGE, tag, message.key))
-            addAction(0, "Ignore", does(IGNORE_MESSAGE, tag, message.key))
+    /** Pops up over other apps. When the reason isn't known, a tap opens the form with the amount filled in. */
+    fun ask(message: BankMessage, guess: Guess) {
+        phone.deleteNotificationChannel("bank") // the one of older versions, which couldn't pop up
+        val tag = paymentTag(message.key)
+        val text = if (guess.isSure) "${guess.entry.note}. Add it to ${guess.entry.category.label}?"
+        else listOf(message.place, "What was it for?").filter { it.isNotBlank() }.joinToString(". ")
+        show(Channel.PAYMENT, tag, message.title, text, MainActivity.PAYMENT, message.key) {
+            if (guess.isSure) addAction(0, "Add", does(ADD_MESSAGE, tag, message.key))
+            addAction(0, if (guess.isSure) "Change" else "Say what for", MainActivity.opening(context, MainActivity.PAYMENT, message.key))
+            addAction(0, "Leave it", does(IGNORE_MESSAGE, tag, message.key))
         }
     }
+
+    fun clearPayment(key: String) = clear(paymentTag(key))
+
+    private fun paymentTag(key: String) = "bank$key"
 
     fun clear(tag: String) = phone.cancel(tag, 1)
 
@@ -78,7 +95,7 @@ class Notices(private val context: Context) {
         val size = { bytes: Long -> Formatter.formatShortFileSize(context, bytes) }
         return build(
             Channel.DOWNLOAD, "Downloading version ${state.release.version}",
-            if (state.isWaiting) "Waiting for the internet. It goes on by itself." else "${size(state.bytes)} of ${size(state.release.bytes)}",
+            if (state.isWaiting) "Waiting for the internet. It goes on by itself." else if (state.percent == 100) "Getting it ready" else "${size(state.bytes)} of ${size(state.release.download.bytes)}",
             MainActivity.SHOW_UPDATE,
         ) {
             setProgress(100, state.percent, false)
@@ -108,12 +125,12 @@ class Notices(private val context: Context) {
     fun clearUpdate() = clear("update")
 
     private fun show(
-        channel: Channel, tag: String, title: String, text: String, opens: String = Intent.ACTION_MAIN,
+        channel: Channel, tag: String, title: String, text: String, opens: String = Intent.ACTION_MAIN, about: String = "",
         more: NotificationCompat.Builder.() -> Unit = {},
-    ) = notify(tag, 1, build(channel, title, text, opens, more))
+    ) = notify(tag, 1, build(channel, title, text, opens, about, more))
 
     private fun build(
-        channel: Channel, title: String, text: String, opens: String, more: NotificationCompat.Builder.() -> Unit,
+        channel: Channel, title: String, text: String, opens: String, about: String = "", more: NotificationCompat.Builder.() -> Unit,
     ): Notification {
         phone.createNotificationChannel(NotificationChannel(channel.name.lowercase(), channel.label, channel.importance))
         return NotificationCompat.Builder(context, channel.name.lowercase())
@@ -124,7 +141,7 @@ class Notices(private val context: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             // Amounts stay hidden on the lock screen when the phone hides private content.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(MainActivity.opening(context, opens))
+            .setContentIntent(MainActivity.opening(context, opens, about))
             .setAutoCancel(true)
             .apply(more)
             .build()
@@ -161,7 +178,8 @@ class NoticeReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     UNDO -> about.toLongOrNull()?.let { app.dao.deleteTxn(it) }
-                    ADD_TRIPS -> missingTrips(LocalDateTime.now(), app.dao.txns().first()).forEach { app.dao.save(it) }
+                    ADD_USUAL -> usualAsked(app, about).forEach { app.dao.save(it) }
+                    NOT_TODAY -> app.settings.refuseUsual(usualAsked(app, about))
                     ADD_MESSAGE -> app.bookkeeper.addByKey(about)
                     IGNORE_MESSAGE -> app.bookkeeper.ignore(about)
                 }
@@ -173,9 +191,16 @@ class NoticeReceiver : BroadcastReceiver() {
     }
 }
 
-internal fun reminderText(spentCents: Long, missing: List<Txn> = emptyList()): Pair<String, String> = when {
-    missing.size == 2 -> "No bus today" to "Add both trips, ${formatRupees(missing.sumOf { it.amountCents })}?"
-    missing.size == 1 -> "No “${missing[0].note}” today" to "Add it, ${formatRupees(missing[0].amountCents)}?"
+/** What the notification listed and still isn't noted. A tap may come after midnight, so the day it was asked on counts. */
+private suspend fun usualAsked(app: MoneyApp, keys: String): List<Txn> {
+    val asked = keys.lines().toSet()
+    val day = try { LocalDate.parse(keys.substringBefore(' ')) } catch (_: DateTimeParseException) { return emptyList() }
+    return usualToday(day.atTime(LocalTime.MAX), app.dao.txns().first()).filter { it.usualKey in asked }
+}
+
+internal fun reminderText(spentCents: Long, usual: List<Txn> = emptyList()): Pair<String, String> = when {
+    usual.isNotEmpty() -> "Same as usual today?" to
+        "${usual.joinToString(", ") { it.note.ifBlank { it.category.label } }}. ${formatRupees(usual.sumOf { it.amountCents })}${if (usual.size > 1) " together" else ""}."
     spentCents == 0L -> "What did you spend today?" to "Nothing is noted yet. Tap to add it."
     else -> "Anything missing from today?" to "${formatRupees(spentCents)} noted so far. Tap to add more."
 }

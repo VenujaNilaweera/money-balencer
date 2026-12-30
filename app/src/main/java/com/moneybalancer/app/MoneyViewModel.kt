@@ -12,6 +12,7 @@ import com.moneybalancer.app.backup.BackupFolder
 import com.moneybalancer.app.backup.NotABackup
 import com.moneybalancer.app.backup.readBackup
 import com.moneybalancer.app.backup.writeTable
+import com.moneybalancer.app.bank.MessageWatch
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.BudgetStatus
 import com.moneybalancer.app.logic.MonthReport
@@ -26,6 +27,9 @@ import com.moneybalancer.app.logic.showsKoko
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Draft
+import com.moneybalancer.app.model.FROM_BANK
+import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.Routine
@@ -114,6 +118,15 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** What was just added, while it can still be undone. */
     val added = MutableStateFlow<Added?>(null)
 
+    /** Counts how often the app was opened, since some questions come once each time. Turning the phone isn't opening. */
+    val opening = MutableStateFlow(0)
+    var isTurning = false
+
+    fun opened() {
+        if (!isTurning) opening.value++
+        isTurning = false
+    }
+
     init {
         viewModelScope.launch { sorter.warmUp(dao.txns().first()) }
         viewModelScope.launch { month.collect { saved["month"] = it.toString() } }
@@ -184,6 +197,7 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
         today.value = LocalDate.now() // the app may have been open since yesterday
         writeScope.launch {
             val id = dao.save(txn)
+            if (txn.id == 0L && txn.origin.startsWith(FROM_BANK)) bookkeeper.addedAs(txn.origin.removePrefix(FROM_BANK), id)
             // Show the month the entry landed in, so it is visible after saving.
             month.value = YearMonth.from(txn.date)
             if (txn.id == 0L) added.value = Added(listOf(txn.copy(id = id)), limitAfter(txn))
@@ -245,7 +259,9 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
         writeScope.launch { dao.deleteKoko(purchase) }
     }
 
-    override suspend fun entryOf(message: BankMessage): Txn = bookkeeper.entryOf(message)
+    override suspend fun guess(message: BankMessage): Guess = bookkeeper.guess(message)
+
+    override suspend fun draftOf(key: String): Draft? = bookkeeper.waiting(key)?.let { bookkeeper.guess(it).toDraft() }
 
     override fun add(message: BankMessage) {
         writeScope.launch { bookkeeper.add(message)?.let { added.value = Added(listOf(it), limitAfter(it)) } }
@@ -258,6 +274,7 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
     override fun turnMessages(on: Boolean) {
         // Older payments are probably part of the balance the user started with.
         settings.turnMessages(on, LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        MessageWatch.update(getApplication())
         if (on) writeScope.launch { bookkeeper.readInbox(asks = false) }
     }
 

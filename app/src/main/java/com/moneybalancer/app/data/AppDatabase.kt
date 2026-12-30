@@ -84,6 +84,19 @@ interface MoneyDao {
     @Query("UPDATE bank_message SET state = :state, entryId = :entryId WHERE `key` = :key")
     suspend fun setMessageState(key: String, state: MessageState, entryId: Long? = null)
 
+    /** Returns 0 when it was dealt with in the meantime. */
+    @Query("UPDATE bank_message SET state = 'ADDED' WHERE `key` = :key AND state = 'NEW'")
+    suspend fun claimMessage(key: String): Int
+
+    /** Turns a waiting message into [txn], once only. Null when it isn't waiting any more. */
+    @Transaction
+    suspend fun addFromMessage(key: String, txn: Txn): Txn? {
+        if (claimMessage(key) == 0) return null
+        val id = save(txn)
+        setMessageState(key, MessageState.ADDED, id)
+        return txn.copy(id = id)
+    }
+
     /** Books what is due: the entries go in and the routines and rounds move on, or nothing changes. */
     @Transaction
     suspend fun book(due: Due): List<Txn> {

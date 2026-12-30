@@ -1,5 +1,6 @@
 package com.moneybalancer.app.logic
 
+import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
@@ -53,20 +54,78 @@ fun tripName(name: String, now: LocalDateTime, txns: List<Txn>): String {
     }
 }
 
-/** The office trips that are usual but not noted today, with their usual fares. Only on a weekday evening. */
-fun missingTrips(now: LocalDateTime, txns: List<Txn>): List<Txn> {
+/** What an entry is called: its note, or its category when only that was tapped. */
+private val Txn.reason get() = note.trim().ifBlank { category.label }.lowercase()
+
+/** Tells one usual expense of a day from the others, also after the app was closed. */
+val Txn.usualKey get() = "$date ${time?.minuteOfDay ?: ""} $reason"
+
+private const val DAYS_LOOKED_AT = 5
+private const val DAYS_TO_BE_USUAL = 3
+/** Two teas further apart than this are two habits. */
+private const val ONE_OCCASION_MINUTES = 120
+/** It is asked for only once it is late, since most people note it themselves. */
+private const val LATE_MINUTES = 30
+private const val MOST_ASKED = 6
+
+/**
+ * What is bought on most days at about this time for about the same amount, but isn't noted today:
+ * the bus, lunch, a tea. Workdays are compared with workdays and weekends with weekends.
+ */
+fun usualToday(now: LocalDateTime, txns: List<Txn>, waiting: List<BankMessage> = emptyList()): List<Txn> {
     val today = now.toLocalDate()
-    if (!today.isWorkday || now.hour < 17) return emptyList()
-    val buses = txns.filter { it.category == Category.TRANSPORT && it.note.startsWith("bus", true) }
-    val busToday = buses.filter { it.date == today }
-    val lastWorkdays = generateSequence(today.minusDays(1)) { it.minusDays(1) }.filter { it.isWorkday }.take(5).toList()
-    if (lastWorkdays.count { day -> buses.any { it.date == day } } < 3) return emptyList()
-    return listOf(TO_OFFICE to LocalTime.of(7, 30), BUS_HOME to LocalTime.of(17, 30)).mapNotNull { (note, usualTime) ->
-        if (busToday.any { it.note.equals(note, true) } || busToday.size >= 2) return@mapNotNull null
-        val last = buses.filter { it.note.equals(note, true) }.maxByOrNull { it.id } ?: return@mapNotNull null
-        val time = (last.time ?: usualTime).takeIf { it <= now.toLocalTime() } ?: now.toLocalTime()
-        Txn(0, last.amountCents, Category.TRANSPORT, note, today, time.truncatedTo(ChronoUnit.MINUTES))
+    val minute = now.toLocalTime().minuteOfDay
+    val lastDays = generateSequence(today.minusDays(1)) { it.minusDays(1) }.filter { it.isWorkday == today.isWorkday }.take(DAYS_LOOKED_AT).toSet()
+    val habits = txns
+        // What the bank reports comes by itself, and so do routines.
+        .filter { it.category.type == TxnType.EXPENSE && it.origin.isEmpty() && it.date in lastDays }
+        .groupBy { it.reason to it.category }.values
+        .flatMap { occasions(it) }
+        .mapNotNull { usualOf(it, today) }
+
+    // Every entry of today answers for one habit: first by its name, then by what it cost or when it was.
+    val open = habits.toMutableList()
+    val others = txns.filter { it.date == today && it.category.type == TxnType.EXPENSE && !it.isPlanned }.filter { entry ->
+        val same = open.filter { it.reason == entry.reason }.minByOrNull { minutesApart(it, entry) ?: 0 }
+        same == null || !open.remove(same)
     }
+    others.forEach { entry ->
+        open.filter { it.category == entry.category && (it.amountCents == entry.amountCents || (minutesApart(it, entry) ?: 0) <= 90) }
+            .minByOrNull { minutesApart(it, entry) ?: 0 }?.let { open.remove(it) }
+    }
+    waiting.filter { it.date == today && !it.isMoneyIn }.forEach { payment -> open.find { it.amountCents == payment.amountCents }?.let { open.remove(it) } }
+
+    return open.filter { (it.time?.minuteOfDay ?: EVENING) + LATE_MINUTES <= minute }
+        .sortedBy { it.time ?: LocalTime.MAX }.take(MOST_ASKED)
+}
+
+/** Something without a time is asked for in the evening. */
+private const val EVENING = 18 * 60
+
+private fun minutesApart(a: Txn, b: Txn): Int? = if (a.time == null || b.time == null) null else abs(a.time.minuteOfDay - b.time.minuteOfDay)
+
+/** Splits entries of one name into those of the morning, the afternoon and so on. */
+private fun occasions(same: List<Txn>): List<List<Txn>> {
+    val (timed, untimed) = same.partition { it.time != null }
+    val groups = mutableListOf<MutableList<Txn>>()
+    timed.sortedBy { it.time }.forEach { txn ->
+        val last = groups.lastOrNull()
+        if (last != null && minutesApart(last.last(), txn)!! <= ONE_OCCASION_MINUTES) last += txn else groups += mutableListOf(txn)
+    }
+    if (untimed.isNotEmpty()) (groups.maxByOrNull { it.size } ?: mutableListOf<Txn>().also { groups += it }) += untimed
+    return groups
+}
+
+/** Today's entry for a habit, or null when these entries aren't one. */
+private fun usualOf(entries: List<Txn>, today: LocalDate): Txn? {
+    val latest = entries.maxBy { it.date.toEpochDay() * 24 * 60 + (it.time?.minuteOfDay ?: 0) }
+    val commonest = entries.groupingBy { it.amountCents }.eachCount().maxBy { it.value }.key
+    // A new fare counts at once if it is close to the old one; a single feast doesn't.
+    val cents = listOf(latest.amountCents, commonest).find { amount ->
+        entries.filter { abs(it.amountCents - amount) <= amount / 5 }.distinctBy { it.date }.size >= DAYS_TO_BE_USUAL
+    } ?: return null
+    val times = entries.mapNotNull { it.time }.sorted()
+    return Txn(0, cents, latest.category, latest.note.trim(), today, times.getOrNull(times.size / 2)?.truncatedTo(ChronoUnit.MINUTES))
 }
 
 /** Something paid in each of the last three months around the same day, for about the same amount. */

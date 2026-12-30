@@ -92,6 +92,7 @@ class MainActivity : FragmentActivity() {
         val state by model.state.collectAsStateWithLifecycle()
         val scan by model.scan.collectAsStateWithLifecycle()
         val added by model.added.collectAsStateWithLifecycle()
+        val opening by model.opening.collectAsStateWithLifecycle()
         state?.let {
             MoneyAppUi(
                 state = it,
@@ -101,6 +102,7 @@ class MainActivity : FragmentActivity() {
                 actions = model,
                 asked = asked,
                 onAskHandled = { asked = null },
+                opening = opening,
                 sharedPicture = sharedPicture,
                 onPictureHandled = { sharedPicture = null },
             )
@@ -121,6 +123,8 @@ class MainActivity : FragmentActivity() {
             SPEAK -> asked = Ask.Speak
             FILL -> asked = Ask.Fill(intent.getStringExtra("about").orEmpty())
             SHOW_UPDATE -> asked = Ask.ShowUpdate
+            USUAL -> asked = Ask.Usual
+            PAYMENT -> asked = Ask.Payment(intent.getStringExtra("about").orEmpty())
             INSTALL_UPDATE -> lifecycleScope.launch { installUpdate() }
             Intent.ACTION_SEND -> sharedPicture = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
         }
@@ -138,12 +142,16 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.isOnScreen = true
+        model.opened()
         model.refreshToday()
         app.lock.onReturn()
     }
 
     override fun onStop() {
         super.onStop()
+        app.isOnScreen = false
+        model.isTurning = isChangingConfigurations
         if (!isChangingConfigurations) app.lock.onLeave()
         // The quick buttons or the lock may have been changed.
         app.writeScope.launch { app.widgets.draw() }
@@ -154,6 +162,8 @@ class MainActivity : FragmentActivity() {
         const val SCAN = "com.moneybalancer.app.SCAN"
         const val SPEAK = "com.moneybalancer.app.SPEAK"
         const val FILL = "com.moneybalancer.app.FILL"
+        const val USUAL = "com.moneybalancer.app.USUAL"
+        const val PAYMENT = "com.moneybalancer.app.PAYMENT"
         const val SHOW_UPDATE = "com.moneybalancer.app.SHOW_UPDATE"
         const val INSTALL_UPDATE = "com.moneybalancer.app.INSTALL_UPDATE"
 

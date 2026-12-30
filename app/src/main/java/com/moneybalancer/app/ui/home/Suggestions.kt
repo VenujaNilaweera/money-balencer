@@ -2,6 +2,7 @@ package com.moneybalancer.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,28 +12,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.UiState
+import com.moneybalancer.app.bank.needsAutostart
+import com.moneybalancer.app.bank.openAutostart
 import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.logic.likelyRoutine
-import com.moneybalancer.app.logic.missingTrips
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Routine
+import com.moneybalancer.app.model.Draft
+import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.title
+import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.ui.components.EntryBadge
 import com.moneybalancer.app.ui.components.NameBadge
 import com.moneybalancer.app.ui.components.Panel
 import com.moneybalancer.app.ui.components.dayLabel
 import com.moneybalancer.app.ui.components.shortDate
-import java.time.LocalDateTime
 
 private const val SHOWN_AT_ONCE = 3
 
@@ -40,30 +42,35 @@ private const val SHOWN_AT_ONCE = 3
 @Composable
 fun Suggestions(
     state: UiState,
-    notRoutines: Set<String>,
-    entryOf: suspend (BankMessage) -> Txn,
+    settings: AppSettings,
+    usual: List<Txn>,
+    payments: List<Pair<BankMessage, Guess>>,
+    /** Opens the form for something that isn't known well enough, or that should be changed. */
+    onFill: (Draft) -> Unit,
     onAddMessage: (BankMessage) -> Unit,
     onIgnoreMessage: (BankMessage) -> Unit,
-    onAddTrips: (List<Txn>) -> Unit,
+    onAddUsual: (List<Txn>) -> Unit,
+    onChooseUsual: () -> Unit,
+    onNotToday: (List<Txn>) -> Unit,
     onRoutine: (Routine) -> Unit,
     onNotARoutine: (Routine) -> Unit,
 ) {
     Column {
-        state.inbox.take(SHOWN_AT_ONCE).forEach { message ->
-            val entry by produceState<Txn?>(null, message, state.txns) { value = entryOf(message) }
-            val amount = formatRupees(message.amountCents)
+        payments.take(SHOWN_AT_ONCE).forEach { (message, guess) ->
+            val (entry, isSure) = guess
             NoticeCard(
-                badge = { EntryBadge(message.place, entry?.category ?: Category.OTHER_EXPENSE) },
-                title = if (message.isMoneyIn) "$amount came in" else "You paid $amount",
+                badge = { EntryBadge(message.place, entry.category) },
+                title = message.title,
                 text = listOfNotNull(
-                    entry?.note?.ifBlank { null },
+                    entry.note.ifBlank { message.place }.ifBlank { null },
                     // "Groceries from Keells" already says it.
-                    entry?.category?.label?.takeIf { entry?.note?.startsWith(it) == false }, dayLabel(message.date),
+                    entry.category.label.takeIf { isSure && !entry.note.startsWith(it) }, dayLabel(message.date),
                 ).joinToString(", "),
-                yes = "Add", onYes = { onAddMessage(message) }, no = "Ignore", onNo = { onIgnoreMessage(message) },
+                yes = if (isSure) "Add" else "Say what for",
+                onYes = { if (isSure) onAddMessage(message) else onFill(guess.toDraft()) }, no = "Leave it out", onNo = { onIgnoreMessage(message) },
             )
         }
-        val more = state.inbox.size - SHOWN_AT_ONCE
+        val more = payments.size - SHOWN_AT_ONCE
         if (more > 0) {
             Text(
                 "$more more from your bank after these", Modifier.padding(start = 16.dp, top = 8.dp),
@@ -71,21 +78,28 @@ fun Suggestions(
             )
         }
 
-        var tripsRefused by rememberSaveable { mutableStateOf("") }
-        val trips = remember(state.txns, state.today) { missingTrips(LocalDateTime.now(), state.txns) }
-        if (trips.isNotEmpty() && tripsRefused != state.today.toString()) {
-            val total = formatRupees(trips.sumOf { it.amountCents })
+        if (usual.isNotEmpty()) {
             NoticeCard(
-                badge = { EntryBadge("bus", Category.TRANSPORT) },
-                title = if (trips.size == 2) "No bus noted today" else "No “${trips[0].note}” today",
-                text = if (trips.size == 2) "Both trips are $total together." else "It is usually $total.",
-                yes = if (trips.size == 2) "Add both trips" else "Add it", onYes = { onAddTrips(trips) },
-                no = "Not today", onNo = { tripsRefused = state.today.toString() },
+                badge = { EntryBadge(usual[0].note, usual[0].category) },
+                title = "Same as usual today?",
+                text = "${usual.joinToString(", ") { it.note.ifBlank { it.category.label } }}. ${formatRupees(usual.sumOf { it.amountCents })}" +
+                    if (usual.size > 1) " together." else ".",
+                yes = if (usual.size == 1) "Add it" else "Add all", onYes = { onAddUsual(usual) },
+                no = "Not today", onNo = { onNotToday(usual) }, other = "Change", onOther = onChooseUsual,
             )
         }
 
-        val repeat = remember(state.txns, state.routines, notRoutines, state.today) {
-            likelyRoutine(state.txns, state.routines, notRoutines, state.today)
+        val repeat = remember(state.txns, state.routines, settings.notRoutines, state.today) {
+            likelyRoutine(state.txns, state.routines, settings.notRoutines, state.today)
+        }
+        if (needsAutostart && settings.messagesOn && !settings.autostartDone) {
+            val context = LocalContext.current
+            NoticeCard(
+                badge = { NameBadge("HNB", Category.BILLS) },
+                title = "Notice payments while closed",
+                text = "Turn on Autostart for Money Balancer. Your phone then wakes the app when HNB texts you.",
+                yes = "Open", onYes = { settings.finishAutostart(); openAutostart(context) }, no = "No", onNo = settings::finishAutostart,
+            )
         }
         if (repeat != null) {
             NoticeCard(
@@ -101,7 +115,7 @@ fun Suggestions(
 @Composable
 private fun NoticeCard(
     badge: @Composable () -> Unit, title: String, text: String,
-    yes: String, onYes: () -> Unit, no: String, onNo: () -> Unit,
+    yes: String, onYes: () -> Unit, no: String, onNo: () -> Unit, other: String? = null, onOther: () -> Unit = {},
     // Each card brings its own space above, so that nothing is left when there is no card.
 ) = Panel(Modifier.padding(top = 12.dp)) {
     Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) {
@@ -112,7 +126,8 @@ private fun NoticeCard(
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            if (other != null) TextButton(onClick = onOther) { Text(other) }
             TextButton(onClick = onNo) { Text(no) }
             Button(onClick = onYes) { Text(yes) }
         }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,7 +55,12 @@ import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.logic.quickAdd
 import com.moneybalancer.app.logic.tripName
+import com.moneybalancer.app.logic.usualKey
+import com.moneybalancer.app.logic.usualToday
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.BankMessage
+import com.moneybalancer.app.model.Draft
+import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
@@ -75,6 +81,9 @@ import com.moneybalancer.app.ui.home.HomeScreen
 import com.moneybalancer.app.ui.home.QuickPanel
 import com.moneybalancer.app.ui.home.SetupCard
 import com.moneybalancer.app.ui.home.Suggestions
+import com.moneybalancer.app.ui.home.Waiting
+import com.moneybalancer.app.ui.home.WaitingAnswers
+import com.moneybalancer.app.ui.home.WaitingSheet
 import com.moneybalancer.app.ui.motion.ADD_KEY
 import com.moneybalancer.app.ui.motion.ADD_KOKO_KEY
 import com.moneybalancer.app.ui.motion.ADD_ROUTINE_KEY
@@ -125,6 +134,8 @@ private data class Page(
     val date: LocalDate? = null,
     /** Tells one new entry from the next, so each starts with empty fields. */
     val number: Int = 0,
+    /** What the form of a new entry is filled in with. */
+    val start: Draft? = null,
 ) : Serializable
 
 private val Home = Page(Kind.TABS)
@@ -142,6 +153,8 @@ fun MoneyAppUi(
     onAskHandled: () -> Unit = {},
     /** A picture sent here from another app: a bill, or a Koko screenshot. */
     sharedPicture: Uri? = null,
+    /** Which time the app is open. What waits for an answer is asked once each time; 0 asks nothing. */
+    opening: Int = 0,
     onPictureHandled: () -> Unit = {},
 ) {
     val tabs = rememberPagerState { Tab.entries.size }
@@ -152,6 +165,20 @@ fun MoneyAppUi(
     var isListening by rememberSaveable { mutableStateOf(false) }
 
     fun open(to: Page) { page = to.copy(number = ++pagesOpened) }
+    // Put away without an answer. It is asked again when the app is opened the next time.
+    var putAway by rememberSaveable(opening) { mutableStateOf(listOf<String>()) }
+    var isTyping by remember { mutableStateOf(false) }
+    val usual = remember(state.txns, state.today, state.inbox, opening, settings.usualRefused) {
+        usualToday(LocalDateTime.now(), state.txns, state.inbox).filter { it.usualKey !in settings.usualRefused }
+    }
+    // Shown once the reason is worked out, so that a question never changes under the finger.
+    val guesses by produceState(emptyMap<String, Guess>(), state.inbox, state.txns) {
+        value = state.inbox.associate { it.key to actions.guess(it) }
+    }
+    val payments = state.inbox.mapNotNull { message -> guesses[message.key]?.let { message to it } }
+    var choosesUsual by remember(opening) { mutableStateOf(false) }
+
+    fun fill(draft: Draft) = open(Page(Kind.ENTRY, ADD_KEY, start = draft))
     fun addEntry(text: String = "", category: Category? = null) = open(Page(Kind.ENTRY, ADD_KEY, text = text, category = category))
     LaunchedEffect(scan) {
         when (scan) {
@@ -173,6 +200,9 @@ fun MoneyAppUi(
             Ask.Add -> if (page.kind != Kind.ENTRY) addEntry()
             Ask.Scan -> if (page.kind != Kind.CAMERA) open(Page(Kind.CAMERA, SCAN_KEY))
             Ask.Speak -> isListening = true
+            Ask.Usual -> choosesUsual = true
+            // One that is being typed is finished first; the payment is asked about right after it.
+            is Ask.Payment -> if (page.kind != Kind.ENTRY || !isTyping) actions.draftOf(asked.key)?.let(::fill)
             Ask.ShowUpdate -> if (page.kind != Kind.SETTINGS) open(Page(Kind.SETTINGS, SETTINGS_KEY))
             is Ask.Fill -> settings.quickButtons.find { it.name == asked.button }?.let {
                 addEntry(quickAdd(it, LocalDateTime.now(), state.txns).note, it.category)
@@ -217,7 +247,10 @@ fun MoneyAppUi(
                 // Held on to while the page shrinks away, after the entry or the bill itself is gone.
                 val existing = remember { shown.editId?.let { id -> state.txns.find { it.id == id } } }
                 val receipt = remember { (scan as? Scan.Read)?.receipt?.takeIf { shown.editId == null } }
+                var isKept by rememberSaveable { mutableStateOf(false) }
                 fun closeEntry() {
+                    if (isKept) settings.keepDraft(null)
+                    isKept = false
                     close()
                     actions.endScan()
                 }
@@ -233,11 +266,14 @@ fun MoneyAppUi(
                             },
                             startText = shown.text,
                             startCategory = shown.category,
+                            start = shown.start,
                             month = state.month,
                             suggest = actions::suggest,
                             tripName = { tripName("Bus", it, state.txns) },
                             onScan = { open(Page(Kind.CAMERA, SCAN_KEY)) },
                             onSpeak = { isListening = true },
+                            onTyping = { if (page == shown) isTyping = it },
+                            onLeave = { if (page == shown) { isKept = true; settings.keepDraft(it) } },
                             onSave = {
                                 feel(Touch.SAVED)
                                 actions.save(it)
@@ -253,11 +289,50 @@ fun MoneyAppUi(
                 BackHandler(enabled = page == Home && tabs.currentPage != Tab.HOME.ordinal) {
                     scope.launch { tabs.animateScrollToPage(Tab.HOME.ordinal) }
                 }
-                Tabs(state, tabs, settings, added, actions, onAdd = { text, category -> addEntry(text, category) }, onSpeak = { isListening = true }) { open(it) }
+                Tabs(state, tabs, settings, added, actions, usual, payments, onAdd = { text, category -> addEntry(text, category) }, onSpeak = { isListening = true },
+                    onFill = ::fill, onChooseUsual = { choosesUsual = true },
+                ) { open(it) }
             }
         }
     }
 
+    val waiting = buildList {
+        val draft = settings.draft
+        if (draft != null) add(Waiting.Unfinished(draft))
+        // The half-finished entry may be for one of the payments already.
+        payments.filter { it.first.key != draft?.messageKey }.forEach { add(Waiting.Payment(it.first, it.second)) }
+        if (usual.any { it.usualKey !in settings.usualSeen }) add(Waiting.Usual(usual))
+    }.filter { it.key !in putAway }
+    val question = if (choosesUsual && usual.isNotEmpty()) Waiting.Usual(usual) else waiting.firstOrNull()
+    if (question != null && payments.size == state.inbox.size && opening > 0 && page == Home && scan == Scan.None && !isListening && asked == null) {
+        WaitingSheet(
+            question, more = if (choosesUsual) 0 else waiting.size - 1,
+            answers = WaitingAnswers(
+                fill = {
+                    choosesUsual = false
+                    // It lives on in the form from here, and is kept again if the app is left.
+                    if (question is Waiting.Unfinished) settings.keepDraft(null)
+                    fill(it)
+                },
+                dropDraft = {
+                    settings.draft?.messageKey?.let { key -> state.inbox.find { it.key == key } }?.let(actions::ignore)
+                    settings.keepDraft(null)
+                },
+                addPayment = { feel(Touch.SAVED); actions.add(it) },
+                leavePayment = { feel(Touch.UNPICK); actions.ignore(it) },
+                addUsual = { ticked, others ->
+                    choosesUsual = false
+                    if (ticked.isNotEmpty()) { feel(Touch.SAVED); actions.saveAll(ticked) }
+                    settings.refuseUsual(others)
+                },
+            ),
+            onPutAway = {
+                choosesUsual = false
+                settings.usualSeen(usual)
+                putAway = putAway + waiting.map { it.key }
+            },
+        )
+    }
     if (isListening) {
         VoiceSheet(
             onText = { isListening = false; addEntry(it) },
@@ -284,8 +359,12 @@ private fun Tabs(
     settings: AppSettings,
     added: Added?,
     actions: MoneyActions,
+    usual: List<Txn>,
+    payments: List<Pair<BankMessage, Guess>>,
     onAdd: (String, Category?) -> Unit,
     onSpeak: () -> Unit,
+    onFill: (Draft) -> Unit,
+    onChooseUsual: () -> Unit,
     onOpen: (Page) -> Unit,
 ) {
     val feel = LocalFeel.current
@@ -325,10 +404,12 @@ private fun Tabs(
                         },
                         notice = {
                             Suggestions(
-                                state, settings.notRoutines, actions::entryOf,
+                                state, settings, usual, payments, onFill,
                                 onAddMessage = { feel(Touch.SAVED); actions.add(it) },
                                 onIgnoreMessage = { feel(Touch.UNPICK); actions.ignore(it) },
-                                onAddTrips = { feel(Touch.SAVED); actions.saveAll(it) },
+                                onAddUsual = { feel(Touch.SAVED); actions.saveAll(it) },
+                                onChooseUsual = onChooseUsual,
+                                onNotToday = { feel(Touch.UNPICK); settings.refuseUsual(it) },
                                 onRoutine = { onOpen(Page(Kind.ROUTINE, text = it.name, category = it.category, cents = it.amountCents, date = it.nextDate)) },
                                 onNotARoutine = { settings.notARoutine(it.name) },
                             )

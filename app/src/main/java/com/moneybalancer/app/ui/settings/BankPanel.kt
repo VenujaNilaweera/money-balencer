@@ -13,6 +13,8 @@ import com.moneybalancer.app.MoneyActions
 import com.moneybalancer.app.R
 import com.moneybalancer.app.bank.Inbox
 import com.moneybalancer.app.bank.MESSAGE_PERMISSIONS
+import com.moneybalancer.app.bank.needsAutostart
+import com.moneybalancer.app.bank.openAutostart
 import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.ui.components.Panel
 import com.moneybalancer.app.ui.components.openAppInfo
@@ -22,6 +24,7 @@ import com.moneybalancer.app.ui.components.openAppInfo
 internal fun BankPanel(settings: AppSettings, actions: MoneyActions) {
     val context = LocalContext.current
     var isAllowed by remember { mutableStateOf(Inbox(context).isAllowed) }
+    val notifications = rememberNotificationAccess()
     var wasRefused by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         isAllowed = Inbox(context).isAllowed
@@ -48,8 +51,17 @@ internal fun BankPanel(settings: AppSettings, actions: MoneyActions) {
         }
         SwitchRow(
             R.drawable.ic_check, "Add without asking",
-            "You get a notice with Undo each time.", isOn = isOn && settings.messagesAddThemselves, enabled = isOn,
+            "You get a notice with Undo each time. If the shop isn't known, it still asks.", isOn = isOn && settings.messagesAddThemselves, enabled = isOn,
             onChange = settings::addMessagesThemselves,
         )
+        if (isOn && !notifications.isGranted) {
+            SettingRow(R.drawable.ic_notifications, "Allow notifications", "So the question pops up right after you pay.", onClick = notifications.ask)
+        }
+        if (isOn && needsAutostart) {
+            SettingRow(
+                R.drawable.ic_sync, "Notice payments while closed",
+                "Turn on Autostart for Money Balancer. Your phone then wakes the app for a moment when HNB texts you.",
+            ) { settings.finishAutostart(); openAutostart(context) }
+        }
     }
 }

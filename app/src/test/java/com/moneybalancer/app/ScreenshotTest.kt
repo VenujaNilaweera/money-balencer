@@ -19,7 +19,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +40,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.moneybalancer.app.logic.KokoShot
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.buildMonthReport
+import com.moneybalancer.app.logic.usualToday
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
@@ -105,7 +109,7 @@ class ScreenshotTest {
         inbox = listOf(BankMessage("k", 1_250_00, false, "KEELLS SUPER", today, LocalTime.of(18, 5))),
     )
 
-    @Composable private fun App(state: UiState, scan: Scan = Scan.None) {
+    @Composable private fun App(state: UiState, scan: Scan = Scan.None, opening: Int = 0) {
         val app = ApplicationProvider.getApplicationContext<MoneyApp>()
         val model = remember { MoneyViewModel(app, SavedStateHandle()) }
         val actions = remember {
@@ -117,7 +121,7 @@ class ScreenshotTest {
         }
         MoneyTheme {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                MoneyAppUi(state, scan, added = null, app.settings, actions)
+                MoneyAppUi(state, scan, added = null, app.settings, actions, opening = opening)
             }
         }
     }
@@ -284,6 +288,32 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("Add entry").performClick()
         shoot("add-dark")
     }
+
+    /** What is asked when the app is opened: a known shop, an unknown one, and the usual things. */
+    private fun questions(prefix: String) {
+        val at = LocalTime.of(0, 1)
+        // The same three things on each of the last two weeks' days, so that the test works on any day.
+        val usual = (1L..14).flatMap { ago ->
+            listOf(txn(50.0, TRANSPORT, "Bus to office", ago, "00:01"), txn(350.0, FOOD, "Lunch", ago, null), txn(60.0, FOOD, "Tea", ago, "00:01"))
+        }.map { if (it.time != null) it.copy(time = at) else it }
+        var state by mutableStateOf(full().copy(inbox = listOf(
+            BankMessage("a", 2_340_50, false, "Keells Super", today, LocalTime.of(18, 42)), BankMessage("b", 1_500_00, false, "Ceft Transfer", today, null),
+        )))
+        rule.setContent { App(state, opening = 1) }
+        fun sheet(name: String) = rule.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/$prefix-$name.png")
+        waitFor("Add to Groceries"); sheet("known")
+        rule.onAllNodesWithText("Change").onLast().performClick(); waitFor("Your bank says"); shoot("$prefix-payment-form")
+        rule.onNodeWithContentDescription("Close").performClick()
+        state = state.copy(inbox = state.inbox.drop(1)); waitFor("Say what it was for"); sheet("unknown")
+        state = state(usual)
+        waitFor("Not today"); sheet("usual"); 
+        ApplicationProvider.getApplicationContext<MoneyApp>().settings.usualSeen(usualToday(java.time.LocalDateTime.now(), usual))
+        rule.waitForIdle(); shoot("$prefix-usual-card")
+    }
+
+    @Test fun questionsLight() = questions("ask")
+    @Test @Config(qualifiers = "+night") fun questionsDark() = questions("ask-dark")
+    @Test @Config(fontScale = 1.6f, qualifiers = "w360dp-h740dp-xhdpi") fun questionsBig() = questions("ask-big")
 
     @Test fun lockScreen() { rule.setContent { MoneyTheme { LockScreen {} } }; shoot("lock") }
 

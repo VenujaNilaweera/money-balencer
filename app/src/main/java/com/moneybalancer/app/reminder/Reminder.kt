@@ -6,7 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.moneybalancer.app.MoneyApp
-import com.moneybalancer.app.logic.missingTrips
+import com.moneybalancer.app.logic.usualKey
+import com.moneybalancer.app.logic.usualToday
+import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.model.timeAt
 import com.moneybalancer.app.settings.AppSettings
@@ -68,6 +70,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val now = LocalDateTime.now()
         val txns = app.dao.txns().first()
         val spent = txns.filter { it.date == now.toLocalDate() && it.category.type == TxnType.EXPENSE }.sumOf { it.amountCents }
-        Notices(app).daily(spent, missingTrips(now, txns))
+        val waiting = app.dao.bankMessages().first().filter { it.state == MessageState.NEW }
+        Notices(app).daily(spent, usualToday(now, txns, waiting).filter { it.usualKey !in app.settings.usualRefused })
     }
 }

@@ -75,11 +75,31 @@ class PlannedTest {
             )
         }
         val evening = today.atTime(20, 0)
-        assertEquals(listOf("Bus to office" to 80_00L, "Bus home" to 100_00L), missingTrips(evening, usual).map { it.note to it.amountCents })
-        assertEquals(listOf("Bus home"), missingTrips(evening, usual + spent(80_00, "Bus to office", today, id = 50)).map { it.note })
-        assertTrue(missingTrips(today.atTime(12, 0), usual).isEmpty())
-        assertTrue(missingTrips(today.minusDays(1).atTime(20, 0), usual).isEmpty()) // Sunday
-        assertTrue(missingTrips(evening, usual.take(2)).isEmpty())
+        assertEquals(listOf("Bus to office" to 80_00L, "Bus home" to 100_00L), usualToday(evening, usual).map { it.note to it.amountCents })
+        assertEquals(listOf("Bus home"), usualToday(evening, usual + spent(80_00, "Bus to office", today, id = 50)).map { it.note })
+        assertTrue(usualToday(today.atTime(7, 50), usual).isEmpty())
+        assertTrue(usualToday(today.minusDays(1).atTime(20, 0), usual).isEmpty()) // Sunday
+        assertTrue(usualToday(evening, usual.take(2)).isEmpty())
+    }
+
+    @Test fun `anything bought on most days is offered once it is late`() {
+        var id = 100L
+        val workdays = listOf("2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25").map(::day)
+        val lunch = workdays.take(4).mapIndexed { i, d -> spent(if (i == 1) 900_00 else 350_00, "", d, Category.FOOD, time = "12:${30 + i}", id = ++id) }
+        val teas = workdays.takeLast(3).flatMap { d -> listOf("10:00", "16:00").map { spent(60_00, "Tea", d, Category.FOOD, time = it, id = ++id) } }
+        val once = listOf(spent(5_000_00, "Shoes", workdays[4], Category.SHOPPING, time = "11:00", id = ++id))
+        val all = lunch + teas + once
+        fun asked(at: String, more: List<Txn> = emptyList(), waiting: List<BankMessage> = emptyList()) =
+            usualToday(LocalDateTime.parse("2026-12-28T$at"), all + more, waiting).map { "${it.note.ifBlank { it.category.label }} ${it.amountCents / 100} ${it.time}" }
+        assertEquals(listOf("Tea 60 10:00"), asked("10:45"))
+        assertEquals(listOf("Tea 60 10:00", "Food 350 12:32", "Tea 60 16:00"), asked("20:00"))
+        // Noted in the evening, one tea still answers for one tea.
+        assertEquals(2, asked("20:00", listOf(spent(60_00, "Tea", today, Category.FOOD, time = "19:55", id = 900))).size)
+        // Lunch under another name at another price, or paid by card and not added yet.
+        assertFalse(asked("20:00", listOf(spent(700_00, "Kottu", today, Category.FOOD, time = "13:00", id = 901))).any { "Food" in it })
+        assertFalse(asked("20:00", waiting = listOf(BankMessage("k", 350_00, false, "Cafe", today, null))).any { "Food" in it })
+        // What the bank or a routine adds comes by itself.
+        assertTrue(usualToday(today.atTime(20, 0), all.map { it.copy(origin = "sms:x${it.id}") }).isEmpty())
     }
 
     @Test fun `a payment that comes back every month is noticed`() {

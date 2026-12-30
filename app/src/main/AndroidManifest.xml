@@ -85,6 +85,8 @@
             </intent-filter>
         </receiver>
 
+        <service android:name=".bank.MessageWatch" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Hands a downloaded update to Android's installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

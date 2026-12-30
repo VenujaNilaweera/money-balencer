@@ -2,6 +2,7 @@ package com.moneybalancer.app
 
 import android.app.Application
 import android.util.Log
+import com.moneybalancer.app.bank.MessageWatch
 import com.moneybalancer.app.data.AppDatabase
 import com.moneybalancer.app.lock.AppLock
 import com.moneybalancer.app.reminder.scheduleMorning
@@ -36,10 +37,14 @@ class MoneyApp : Application() {
     /** Outlives the screens, so a save still finishes if the app is closed right after it. */
     val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** While it is, the app asks on its own pages instead of with a notification. */
+    var isOnScreen = false
+
     override fun onCreate() {
         super.onCreate()
         scheduleReminder(this, settings)
         scheduleMorning(this)
+        MessageWatch.update(this)
         widgets.watch()
     }
 }

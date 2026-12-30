@@ -26,14 +26,17 @@ The figures in these pictures are made up.
 - **Add in two steps.** The orange button opens the number pad. Type the amount and tap a category: it is
   saved, with an Undo. Or type it all on one line, such as `bus 50` or `kema 400 yesterday`. Singlish works.
 - **Quick buttons** for what you buy often (Bus, Petrol, or your own). One tap adds it with the last amount.
-- **Knows your trips.** Transport on a weekday morning is "Bus to office", in the evening "Bus home". It learns
-  your real times, and offers the trips you forgot at the end of the day.
+- **"Same as usual today?"** What you add on most days at about the same time and price, such as the bus, lunch or
+  tea, is offered once that time has passed. One tap adds it all. Untick or change what was different, or say "Not today".
+  Transport on a weekday morning is named "Bus to office", in the evening "Bus home", by your real times.
 - **Scan a bill.** Reads the amount, date and time, and sums the bill up in one line, such as "Breakfast at
   Lagoon View Family Restaurant". You check it before it is saved.
 - **Say it.** "Three hundred and fifty for lunch."
-- **HNB messages**, if you turn them on: payments the bank texts you about show up with Add and Ignore. What is
-  already there isn't counted twice. Codes, adverts, cash withdrawals and refused payments are skipped.
-
+- **HNB messages**, if you turn them on: when the bank texts you about a payment, a notification pops up, also while
+  the app is closed. A shop it knows needs one tap on Add. Otherwise the form opens with the amount filled in, and what
+  you answer is remembered for that place. Until you add a payment or leave it out, it is asked again each time you
+  open the app. Codes, adverts, cash withdrawals and refused payments are skipped, and nothing is counted twice.
+- **Nothing half typed is lost.** Leave the app in the middle of an entry, and it asks next time whether to go on.
 - **Home screen widget** with this month's spending, Scan, Say it and your quick buttons. One tap adds, without
   opening the app, and offers Undo. Amounts are hidden while the app lock is on. Holding the app's icon shows the same shortcuts.
 
@@ -58,7 +61,8 @@ The figures in these pictures are made up.
 
 - **Backup** every day to a folder you choose, as a text file you can read. Restore it, or save a table for Excel.
 - **Updates** from Settings: it shows what is new and downloads it in the background, with the progress in a
-  notification. A lost connection goes on where it stopped. It makes a backup before installing.
+  notification. Only what changed is downloaded, mostly a few MB of the 52. A lost connection goes on where it
+  stopped. It makes a backup before installing.
 - **Daily reminder** around 8 pm, **app lock** with fingerprint, light and dark, and a different vibration for each
   kind of touch, which can be turned down or off.
 
@@ -92,6 +96,9 @@ one line, `sdk.dir=C\:\\path\\to\\Sdk`. Java 17 or later is needed.
 builds, signs, checks the signature, and publishes a release. The app finds it under "Check for updates".
 
 - The version is `1.1.` and the number of the run. For a bigger step, change `1.1` in `app/build.gradle.kts`.
+- `tools/make_patch.py` compares the new version with the last five and adds a small file for each. The app downloads
+  that, puts the new version together from the installed one, and checks that it is the published file, byte for byte.
+  From an older version, or if anything doesn't fit, it downloads the whole app.
 - "What's new" in the app is the list of commit titles since the last release, so write them for a reader.
 
 ### Signing
@@ -113,15 +120,15 @@ Everything is under `app/src/main/java/com/moneybalancer/app`.
 
 | Folder | What is in it |
 |---|---|
-| `model/` | An entry (`Txn`), its `Category`, a `Budget`, a `Routine`, a `KokoRound`, a `BankMessage`. To add a category, start in `Category.kt`. |
+| `model/` | An entry (`Txn`), its `Category`, a `Budget`, a `Routine`, a `KokoRound`, a `BankMessage`, a half-typed entry (`Draft`). To add a category, start in `Category.kt`. |
 | `data/` | The database (Room), and how an older one is brought up to date. |
-| `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `Analysis` (look back, plan), `Planned` (routines, Koko), `Habits` (trips, repeats), `QuickEntry`, `ReceiptParser` and `BillTitle` (bills), `Money`. |
+| `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `Analysis` (look back, plan), `Planned` (routines, Koko), `Habits` (what is usual, repeats), `QuickEntry`, `ReceiptParser` and `BillTitle` (bills), `Money`. |
 | `Bookkeeper.kt` | What happens without a tap: booking what is due, reading messages, the daily backup. |
 | `MoneyViewModel.kt`, `MoneyActions.kt` | Between the screens and the data. |
 | `sorter/` | Works out the category. Start in `CategorySorter.kt`. |
 | `scan/`, `voice/` | Photo to text, speech to text. |
 | `widget/` | The home screen widget and the shortcuts on the icon. |
-| `bank/`, `backup/`, `update/` | HNB's messages, the backup file, new versions from GitHub. |
+| `bank/`, `backup/`, `update/` | HNB's messages and noticing them while the app is closed, the backup file, new versions from GitHub (`Patch.kt` for the small ones). |
 | `reminder/`, `lock/`, `settings/` | Notifications, the fingerprint lock, saved choices. |
 | `ui/` | The screens, one folder each. `ui/theme/Theme.kt` holds every colour, shape and text style. |
 | `ui/MoneyAppUi.kt` | Which screen is open. |
