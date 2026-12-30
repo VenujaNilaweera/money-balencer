@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -49,13 +51,17 @@ import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Category.*
+import com.moneybalancer.app.model.Comparison
+import com.moneybalancer.app.model.Cost
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.Movement
 import com.moneybalancer.app.model.Routine
+import com.moneybalancer.app.model.SavedSum
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.model.Warning
+import com.moneybalancer.app.model.Way
 import com.moneybalancer.app.ui.MoneyAppUi
 import com.moneybalancer.app.ui.components.NameBadge
 import com.moneybalancer.app.ui.lock.LockScreen
@@ -155,6 +161,46 @@ class ScreenshotTest {
         rule.onNodeWithText("Plan ahead").performClick(); shoot("$prefix-plan")
         tab("Budgets"); shoot("$prefix-budgets")
     }
+
+    /** Two days of an invented way to work. */
+    private fun travels() = full().copy(
+        txns = txns.filter { it.category != TRANSPORT } + (1L..2).flatMap {
+            listOf(txn(60.0, TRANSPORT, "Bus to office", it, "07:10"), txn(45.0, TRANSPORT, "Bus to office", it, "07:50"), txn(50.0, TRANSPORT, "Bus home", it, "17:20"), txn(80.0, TRANSPORT, "Train home", it, "17:50"))
+        },
+        sums = listOf(SavedSum(3, "105{Bus to office} + 130{Way home} × 22"), SavedSum(2, "4200 ÷ 3", "Trip, each")),
+        comparisons = listOf(Comparison(5, "Weekend trips", 8, listOf(Way("Bus", listOf(Cost("Bus", 90_00, 2, id = 1))), Way("Taxi", listOf(Cost("Taxi", 700_00, 1, id = 2)))))),
+    )
+
+    private fun calculator(prefix: String) {
+        rule.setContent { App(travels()) }
+        tab("Calculator"); shoot("$prefix-list")
+        rule.onNodeWithText("Compare ways to travel").performClick(); rule.waitForIdle(); shoot("$prefix-new")
+        fun chip(name: String) = rule.onAllNodesWithText(name).onLast()
+        chip("Train season").performTouchInput { click() }
+        rule.waitForIdle()
+        // Held, dragged over the second way and let go there.
+        rule.onAllNodesWithText("By the km")[0].performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(10f, -40f)); moveBy(Offset(60f, -300f)) }
+        rule.waitForIdle(); shoot("$prefix-dragging")
+        rule.onAllNodesWithText("By the km")[0].performTouchInput { moveBy(Offset(0f, -60f)); up() }
+        rule.waitForIdle(); shoot("$prefix-petrol")
+        rule.onNodeWithText("Km a day, there and back").performScrollTo().performTextInput("24")
+        rule.onNodeWithText("Km on one litre").performScrollTo().performTextInput("45")
+        rule.onNodeWithText("Price of a litre").performScrollTo().performTextInput("300")
+        rule.waitForIdle(); shoot("$prefix-filled")
+        rule.onNodeWithText("Done").performScrollTo().performClick()
+        rule.onNodeWithText("Days a month").performScrollTo(); rule.waitForIdle(); shoot("$prefix-result")
+        rule.onNodeWithText("New way saves you").performScrollTo(); rule.waitForIdle(); shoot("$prefix-top")
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.onAllNodesWithText("Calculator").onLast().performClick(); rule.waitForIdle()
+        rule.onNode(hasText("Bus to office") and hasClickAction()).performClick()
+        rule.onNode(hasText("Bus home") and hasClickAction()).performScrollTo().performClick()
+        rule.onNodeWithText("× 30 days").performClick()
+        rule.onNodeWithContentDescription("Equals").performClick(); rule.waitForIdle(); shoot("$prefix-sum")
+    }
+
+    @Test fun calculatorLight() = calculator("calc")
+    @Test @Config(qualifiers = "+night") fun calculatorDark() = calculator("calc-dark")
+    @Test @Config(fontScale = 1.6f, qualifiers = "w360dp-h740dp-xhdpi") fun calculatorBig() = calculator("calc-big")
 
     @Test fun light() = allTabs("light")
 

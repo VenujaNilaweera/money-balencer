@@ -6,10 +6,14 @@ import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.AccountUse
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Comparison
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.Routine
+import com.moneybalancer.app.model.SavedSum
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
+import com.moneybalancer.app.model.waysFromText
+import com.moneybalancer.app.model.waysToText
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -21,6 +25,8 @@ data class AllData(
     val routines: List<Routine>,
     val rounds: List<KokoRound>,
     val accounts: List<Account> = emptyList(),
+    val comparisons: List<Comparison> = emptyList(),
+    val sums: List<SavedSum> = emptyList(),
     /** Settings and the plan, by name. */
     val settings: Map<String, String> = emptyMap(),
 )
@@ -52,6 +58,8 @@ fun writeBackup(data: AllData, made: LocalDateTime): String = buildString {
         listOf(it.purchase, it.shop, it.category.name, it.number, centsToInput(it.amountCents), it.date, if (it.isPaid) "yes" else "no")
     })
     section("Accounts", "last digits | name | for | cents in it | as of", data.accounts.map { listOf(it.digits, it.name, it.use.name, it.balanceCents, it.balanceAt) })
+    section("Comparisons", "number | name | days a month | ways and what they cost, in cents", data.comparisons.map { listOf(it.id, it.name, it.days, waysToText(it.ways)) })
+    section("Sums", "number | name | sum", data.sums.map { listOf(it.id, it.name, it.text) })
     section("Settings", "name | value", data.settings.toSortedMap().map { listOf(it.key, it.value) })
     appendLine("\nEnd")
 }
@@ -90,6 +98,8 @@ fun readBackup(text: String): Backup {
             routines = read("Routines") { Routine(0, it[0], cents(it[1]), category(it[2]), LocalDate.parse(it[3]), it[4].toInt(), it[5].toInt()) },
             rounds = read("Koko") { KokoRound(0, it[0].toLong(), it[1], category(it[2]), it[3].toInt(), cents(it[4]), LocalDate.parse(it[5]), it[6] == "yes") },
             accounts = read("Accounts") { Account(it[0], it[1], AccountUse.valueOf(it[2]), it[3].toLong(), LocalDateTime.parse(it[4])) },
+            comparisons = read("Comparisons") { Comparison(it[0].toLong(), it[1], it[2].toInt(), waysFromText(it[3])) },
+            sums = read("Sums") { SavedSum(it[0].toLong(), text = it[2], name = it[1]) },
             settings = read("Settings") { it[0] to it[1] }.toMap(),
         ),
     )
@@ -117,6 +127,8 @@ fun newIn(from: AllData, have: AllData): AllData {
         routines = from.routines.without(have.routines) { it.name.lowercase() },
         rounds = from.rounds.filter { r -> have.rounds.none { it.purchase == r.purchase && it.number == r.number } },
         accounts = from.accounts.filter { a -> have.accounts.none { it.digits == a.digits } },
+        comparisons = from.comparisons.filter { c -> have.comparisons.none { it.id == c.id } },
+        sums = from.sums.filter { s -> have.sums.none { it.id == s.id } },
         settings = from.settings,
     )
 }

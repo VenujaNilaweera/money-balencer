@@ -24,7 +24,7 @@ val FIRST_BUTTONS = listOf(QuickButton("Bus", Category.TRANSPORT), QuickButton("
 /** What a quick button would add right now. The amount is null until it has been used once. */
 data class QuickAdd(val button: QuickButton, val note: String, val amountCents: Long?)
 
-private val LocalDate.isWorkday get() = dayOfWeek != DayOfWeek.SATURDAY && dayOfWeek != DayOfWeek.SUNDAY
+internal val LocalDate.isWorkday get() = dayOfWeek != DayOfWeek.SATURDAY && dayOfWeek != DayOfWeek.SUNDAY
 
 fun quickAdd(button: QuickButton, now: LocalDateTime, txns: List<Txn>): QuickAdd {
     val note = tripName(button.name, now, txns)

@@ -213,7 +213,7 @@ class Bookkeeper(private val app: MoneyApp) {
     }
 
     suspend fun everything() = AllData(
-        dao.txns().first(), dao.budgets().first(), dao.routines().first(), dao.kokoRounds().first(), dao.accounts().first(), settings.forBackup(),
+        dao.txns().first(), dao.budgets().first(), dao.routines().first(), dao.kokoRounds().first(), dao.accounts().first(), dao.comparisons().first(), dao.sums().first(), settings.forBackup(),
     )
 
     /** Writes a backup to the chosen folder. Without a folder there is nothing to do. */
