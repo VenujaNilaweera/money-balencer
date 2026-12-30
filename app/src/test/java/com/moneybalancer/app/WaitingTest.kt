@@ -3,18 +3,28 @@ package com.moneybalancer.app
 import android.app.Notification
 import android.app.NotificationManager
 import android.os.Looper
-import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.moneybalancer.app.bank.isVague
 import com.moneybalancer.app.bank.readBankMessage
 import com.moneybalancer.app.model.*
+import com.moneybalancer.app.model.Account
+import com.moneybalancer.app.model.AccountUse
+import com.moneybalancer.app.model.Movement
+import com.moneybalancer.app.model.Txn
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +50,11 @@ class WaitingTest {
     private fun txns() = runBlocking { app.dao.txns().first() }
     /** Lets the app's own work, which runs on this thread too, go on in between. */
     private fun until(isDone: () -> Boolean) = rule.waitUntil(30_000) { shadowOf(Looper.getMainLooper()).idle(); isDone() }
+    /** The bank's messages are handled beside the app, which may be busy with something else. */
+    private fun work(block: suspend CoroutineScope.() -> Unit) {
+        val job = CoroutineScope(Dispatchers.Default).launch(block = block)
+        until { job.isCompleted }
+    }
     private fun leave() {
         rule.waitForIdle()
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
@@ -52,7 +67,7 @@ class WaitingTest {
         waitFor("Add your first spending")
         leave()
         val message = card("KEELLS SUPER", "2,340.50")
-        runBlocking { app.bookkeeper.take(listOf(message)) }
+        work { app.bookkeeper.take(listOf(message)) }
         val shown = notice(message)!!
         assertEquals("You paid Rs.\u00A02,340.50", shown.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(listOf("Add", "Change", "Leave it"), shown.actions.map { "${it.title}" })
@@ -69,7 +84,7 @@ class WaitingTest {
         waitFor("Add your first spending")
         leave()
         val message = transfer("1,500.00")
-        runBlocking { app.bookkeeper.take(listOf(message)) }
+        work { app.bookkeeper.take(listOf(message)) }
         assertEquals(listOf("Say what for", "Leave it"), notice(message)!!.actions.map { "${it.title}" })
         comeBack()
         waitFor("Say what it was for")
@@ -106,7 +121,7 @@ class WaitingTest {
 
     @Test fun leavingAPaymentOutEndsTheQuestion() {
         waitFor("Add your first spending")
-        runBlocking { app.bookkeeper.take(listOf(card("NOLIMIT", "4,500.00"))) } // open: no notification, it asks here
+        work { app.bookkeeper.take(listOf(card("NOLIMIT", "4,500.00"))) } // open: no notification, it asks here
         waitFor("You paid Rs.\u00A04,500")
         rule.onAllNodesWithText("Leave it out").onLast().performClick()
         rule.waitUntil(30_000) { rule.onAllNodesWithText("You paid", substring = true).fetchSemanticsNodes().isEmpty() }
@@ -134,5 +149,63 @@ class WaitingTest {
         assertEquals(draft, Draft.read(draft.write()))
         assertEquals(draft.copy(category = null, minutes = null), Draft.read(draft.copy(category = null, minutes = null).write()))
         assertNull(Draft.read("nonsense"))
+    }
+
+    private fun moved(way: String, account: String, balance: String) =
+        readBankMessage("LKR 500.00 $way Ac No:00000XXXXX$account on ${today.format(DateTimeFormatter.ofPattern("dd/MM/yy"))} 06:40:15 Reason:MB:v Bal:LKR $balance *DO NOT SHARE ACCOUNT DETAILS / OTP*", today)!!
+
+    @Test fun movingMoneyBetweenOwnAccountsAsksNothing() {
+        waitFor("Add your first spending")
+        val accounts = listOf(Account("31", "Rainy day", AccountUse.SAVINGS, 1_000_00, today.minusDays(1).atStartOfDay()), Account("47", balanceCents = 0, balanceAt = today.minusDays(1).atStartOfDay()))
+        runBlocking { app.dao.saveAccounts(accounts) }
+        leave()
+        val out = moved("debited to", "31", "500.00")
+        val into = moved("credited to", "47", "500.00")
+        work {
+            // The second message comes while the first one is still waiting for it.
+            val first = launch { app.bookkeeper.take(listOf(out)) }
+            delay(1_000)
+            app.bookkeeper.take(listOf(into))
+            first.join()
+        }
+        assertNull(notice(out)); assertNull(notice(into))
+        assertEquals(emptyList<Txn>(), txns())
+        val stored = runBlocking { app.dao.bankMessages().first() }
+        assertTrue(stored.toString(), stored.size == 2 && stored.all { it.movement == Movement.OWN && it.state == MessageState.NOTED && it.warning == null })
+        assertEquals(listOf(500_00L, 500_00L), runBlocking { app.dao.accounts().first() }.map { it.balanceCents })
+        comeBack()
+        waitFor("My money")
+        rule.onNodeWithText("Rainy day").performScrollTo().performClick()
+        waitFor("To Account ··47")
+    }
+
+    @Test fun aSubscriptionIsFlagged() {
+        waitFor("Add your first spending")
+        leave()
+        val message = card("NETFLIX.COM", "1,900.00")
+        work { app.bookkeeper.take(listOf(message)) }
+        val shown = notice(message)!!
+        assertEquals("Netflix.com took Rs.\u00A01,900", shown.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(listOf("It's mine", "Call HNB"), shown.actions.map { "${it.title}" })
+        comeBack()
+        waitFor("Mine, every month")
+        rule.onNodeWithText("Mine, every month").performClick()
+        waitFor("New routine")
+        until { txns().isNotEmpty() }
+        rule.onNodeWithText("Save").performClick()
+        until { runBlocking { app.dao.routines().first() }.isNotEmpty() }
+        runBlocking { app.dao.routines().first() }.single().run { assertEquals(listOf(1_900_00L, today.plusMonths(1)), listOf(amountCents, nextDate)) }
+    }
+
+    @Test fun cashAndWhatCameBeforeAreNotedWithoutAsking() {
+        waitFor("Add your first spending")
+        leave()
+        val old = card("NETFLIX.COM", "1,900.00")
+        work { app.bookkeeper.lookBack(listOf(old), System.currentTimeMillis()) }
+        val cash = readBankMessage("HNB ATM Withdrawal e-Receipt\nAmt(Approx.): 2000.00 LKR\nA/C: 0000***4412\nTxn Fee: 30.00LKR\nLocation: Some Bank , LKA\nTerm ID: 9\nAvl Bal: 118.20 LKR", today)!!
+        work { app.bookkeeper.take(listOf(cash)) }
+        assertNull(notice(old)); assertNull(notice(cash))
+        assertEquals(listOf("ATM fee" to 30_00L), txns().map { it.note to it.amountCents })
+        assertTrue(runBlocking { app.dao.bankMessages().first() }.all { it.state == MessageState.NOTED })
     }
 }

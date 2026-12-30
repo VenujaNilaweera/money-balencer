@@ -13,14 +13,17 @@ import androidx.core.app.NotificationManagerCompat
 import com.moneybalancer.app.MainActivity
 import com.moneybalancer.app.MoneyApp
 import com.moneybalancer.app.R
+import com.moneybalancer.app.bank.dialsBank
 import com.moneybalancer.app.logic.Upcoming
 import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.logic.usualKey
 import com.moneybalancer.app.logic.usualToday
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Guess
-import com.moneybalancer.app.model.title
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.Warning
+import com.moneybalancer.app.model.concern
+import com.moneybalancer.app.model.title
 import com.moneybalancer.app.update.Release
 import com.moneybalancer.app.update.UpdateService
 import com.moneybalancer.app.update.UpdateState
@@ -32,6 +35,7 @@ import kotlinx.coroutines.launch
 
 private enum class Channel(val label: String, val importance: Int = NotificationManager.IMPORTANCE_DEFAULT) {
     DAILY("Daily reminder"), BOOKED("Added by itself"), SOON("Payments coming up"), PAYMENT("Bank payments", NotificationManager.IMPORTANCE_HIGH),
+    WARNING("Payments that may not be yours", NotificationManager.IMPORTANCE_HIGH),
     UPDATE("App update"), DOWNLOAD("Update download", NotificationManager.IMPORTANCE_LOW),
 }
 
@@ -75,6 +79,17 @@ class Notices(private val context: Context) {
     fun ask(message: BankMessage, guess: Guess) {
         phone.deleteNotificationChannel("bank") // the one of older versions, which couldn't pop up
         val tag = paymentTag(message.key)
+        message.concern?.let { concern ->
+            // Opened without an action, the app asks about it by itself.
+            return show(Channel.WARNING, tag, message.title, concern) {
+                addAction(0, "It's mine", when {
+                    message.warning == Warning.REFUSED -> does(IGNORE_MESSAGE, tag, message.key)
+                    guess.isSure -> does(ADD_MESSAGE, tag, message.key)
+                    else -> MainActivity.opening(context, MainActivity.PAYMENT, message.key)
+                })
+                addAction(0, "Call HNB", PendingIntent.getActivity(context, 3, dialsBank, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            }
+        }
         val text = if (guess.isSure) "${guess.entry.note}. Add it to ${guess.entry.category.label}?"
         else listOf(message.place, "What was it for?").filter { it.isNotBlank() }.joinToString(". ")
         show(Channel.PAYMENT, tag, message.title, text, MainActivity.PAYMENT, message.key) {

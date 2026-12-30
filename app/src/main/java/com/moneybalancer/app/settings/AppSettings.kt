@@ -41,6 +41,10 @@ class AppSettings(context: Context) {
     var messagesReadUntil = saved.getLong("messagesUntil", 0)
         private set
 
+    /** The older messages were looked through once, to find the accounts and what came and went. */
+    var accountsFound = saved.getBoolean("accountsFound", false)
+        private set
+
     /** An entry that was being typed when the app was left. */
     var draft by mutableStateOf(saved.getString("draft", null)?.let(Draft::read)); private set
     /** Usual expenses that the user said no to today. */
@@ -75,10 +79,11 @@ class AppSettings(context: Context) {
         saved.edit { putStringSet("notRoutines", notRoutines) }
     }
     fun keepPlan(value: Plan) { plan = value; saved.edit { putString("plan", value.write()) } }
+    fun findAccounts(isDone: Boolean) { accountsFound = isDone; saved.edit { putBoolean("accountsFound", isDone) } }
     fun turnMessages(on: Boolean, from: Long) {
         messagesOn = on
         saved.edit { putBoolean("messages", on) }
-        if (on) messagesRead(from)
+        if (on) { messagesRead(from); findAccounts(isDone = false) }
     }
     fun addMessagesThemselves(on: Boolean) { messagesAddThemselves = on; saved.edit { putBoolean("messagesAuto", on) } }
     fun messagesRead(until: Long) { messagesReadUntil = until; saved.edit { putLong("messagesUntil", until) } }

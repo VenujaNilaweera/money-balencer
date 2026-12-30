@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -24,20 +25,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.R
 import com.moneybalancer.app.UiState
+import com.moneybalancer.app.bank.cashOut
+import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.DailyLimit
 import com.moneybalancer.app.logic.MonthReport
 import com.moneybalancer.app.logic.formatRupees
+import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
-import com.moneybalancer.app.ui.components.BigAmount
-import com.moneybalancer.app.logic.BudgetState
-import com.moneybalancer.app.ui.components.EntryBadge
-import com.moneybalancer.app.ui.components.barColor
+import com.moneybalancer.app.ui.accounts.AccountsPanel
 import com.moneybalancer.app.ui.bar.barSpace
+import com.moneybalancer.app.ui.components.BigAmount
 import com.moneybalancer.app.ui.components.EmptyMessage
+import com.moneybalancer.app.ui.components.EntryBadge
 import com.moneybalancer.app.ui.components.Meter
 import com.moneybalancer.app.ui.components.Panel
 import com.moneybalancer.app.ui.components.SectionTitle
+import com.moneybalancer.app.ui.components.barColor
 import com.moneybalancer.app.ui.components.dayLabel
 import com.moneybalancer.app.ui.components.monthLabel
 import com.moneybalancer.app.ui.components.monthName
@@ -58,12 +62,17 @@ fun HomeScreen(
     quick: @Composable () -> Unit = {},
     /** Shown under those, once there are entries. */
     notice: @Composable () -> Unit = {},
+    onAccount: (Account) -> Unit = {},
 ) {
     val report = state.report
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, barSpace)) {
         item { HeroCard(state) }
         if (report.isCurrentMonth) item { Column(Modifier.padding(top = 12.dp)) { quick() } }
-        if (state.txns.isNotEmpty() && report.isCurrentMonth) item { notice() }
+        if ((state.txns.isNotEmpty() || state.inbox.isNotEmpty()) && report.isCurrentMonth) item { notice() }
+        if (state.accounts.isNotEmpty() && report.isCurrentMonth) item {
+            val cash = remember(state.messages, state.txns, state.month) { cashOut(state.month, state.messages, state.txns) }
+            AccountsPanel(state.accounts, cash, monthName(state.month), onAccount)
+        }
         if (report.incomeCents > 0 || report.spentCents > 0) {
             item { Column(Modifier.padding(top = 12.dp)) { MonthCard(state) } }
         }

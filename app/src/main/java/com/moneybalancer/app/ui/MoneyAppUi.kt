@@ -57,14 +57,18 @@ import com.moneybalancer.app.logic.quickAdd
 import com.moneybalancer.app.logic.tripName
 import com.moneybalancer.app.logic.usualKey
 import com.moneybalancer.app.logic.usualToday
-import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.BankMessage
+import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
+import com.moneybalancer.app.model.Warning
+import com.moneybalancer.app.model.title
 import com.moneybalancer.app.settings.AppSettings
+import com.moneybalancer.app.ui.accounts.AccountForm
+import com.moneybalancer.app.ui.accounts.AccountPage
 import com.moneybalancer.app.ui.analyzer.AnalyzerScreen
 import com.moneybalancer.app.ui.bar.BAR
 import com.moneybalancer.app.ui.bar.TabBar
@@ -78,6 +82,7 @@ import com.moneybalancer.app.ui.entry.EntryScreen
 import com.moneybalancer.app.ui.feel.LocalFeel
 import com.moneybalancer.app.ui.feel.Touch
 import com.moneybalancer.app.ui.home.HomeScreen
+import com.moneybalancer.app.ui.home.NotMineDialog
 import com.moneybalancer.app.ui.home.QuickPanel
 import com.moneybalancer.app.ui.home.SetupCard
 import com.moneybalancer.app.ui.home.Suggestions
@@ -91,6 +96,7 @@ import com.moneybalancer.app.ui.motion.SCAN_KEY
 import com.moneybalancer.app.ui.motion.SETTINGS_KEY
 import com.moneybalancer.app.ui.motion.StretchingPages
 import com.moneybalancer.app.ui.motion.TilesOnlyWhen
+import com.moneybalancer.app.ui.motion.accountKey
 import com.moneybalancer.app.ui.motion.entryKey
 import com.moneybalancer.app.ui.motion.kokoKey
 import com.moneybalancer.app.ui.motion.opensFrom
@@ -118,7 +124,7 @@ private enum class Tab(val label: String, val icon: Int) {
     BUDGETS("Budgets", R.drawable.ic_savings),
 }
 
-private enum class Kind { TABS, ENTRY, CAMERA, SETTINGS, ROUTINE, KOKO }
+private enum class Kind { TABS, ENTRY, CAMERA, SETTINGS, ROUTINE, KOKO, ACCOUNT, ACCOUNT_FORM }
 
 /** One page of the app. Serializable, so the open one survives a restart. */
 private data class Page(
@@ -127,7 +133,7 @@ private data class Page(
     val from: String = "",
     /** The entry, routine or Koko buy being changed; null while adding one. */
     val editId: Long? = null,
-    /** What a new one starts with: something said, or the name on a quick button. */
+    /** What a new one starts with: something said, or the name on a quick button. For an account, its digits. */
     val text: String = "",
     val category: Category? = null,
     val cents: Long = 0,
@@ -177,6 +183,13 @@ fun MoneyAppUi(
     }
     val payments = state.inbox.mapNotNull { message -> guesses[message.key]?.let { message to it } }
     var choosesUsual by remember(opening) { mutableStateOf(false) }
+    // The payment that isn't the user's: what happened, and whether HNB let it through.
+    var notMine by rememberSaveable { mutableStateOf<Pair<String, Boolean>?>(null) }
+    fun reportNotMine(message: BankMessage) {
+        feel(Touch.UNPICK)
+        notMine = message.title to (message.warning == Warning.REFUSED)
+        actions.ignore(message)
+    }
 
     fun fill(draft: Draft) = open(Page(Kind.ENTRY, ADD_KEY, start = draft))
     fun addEntry(text: String = "", category: Category? = null) = open(Page(Kind.ENTRY, ADD_KEY, text = text, category = category))
@@ -235,6 +248,27 @@ fun MoneyAppUi(
                     onClose = { close() }, startCategory = if (routine.id > 0) routine.category else shown.category,
                 )
             }
+            Kind.ACCOUNT -> Box(opened) {
+                // Held on to while the page shrinks away, after the account was removed.
+                val first = remember { state.accounts.find { it.digits == shown.text } }
+                val account = state.accounts.find { it.digits == shown.text } ?: first
+                if (account == null) LaunchedEffect(Unit) { close() }
+                else AccountPage(
+                    account, state.accounts, state.messages,
+                    onChange = { open(Page(Kind.ACCOUNT_FORM, shown.from, text = shown.text)) },
+                    onOpen = { message ->
+                        val entry = state.txns.find { it.id == message.entryId }
+                        if (entry != null) open(Page(Kind.ENTRY, entryKey(entry.id), entry.id))
+                        else scope.launch { fill(actions.guess(message).toDraft()) }
+                    },
+                    onClose = { close() },
+                )
+            }
+            Kind.ACCOUNT_FORM -> Box(opened) {
+                val account = remember { state.accounts.find { it.digits == shown.text } }
+                if (account == null) LaunchedEffect(Unit) { close() }
+                else AccountForm(account, onSave = { actions.save(it); close() }, onRemove = { actions.remove(account); close() }, onClose = { close() })
+            }
             Kind.KOKO -> Box(opened) {
                 val rounds = remember { state.rounds.filter { it.purchase == shown.editId }.sortedBy { it.number } }
                 KokoPage(
@@ -289,7 +323,7 @@ fun MoneyAppUi(
                 BackHandler(enabled = page == Home && tabs.currentPage != Tab.HOME.ordinal) {
                     scope.launch { tabs.animateScrollToPage(Tab.HOME.ordinal) }
                 }
-                Tabs(state, tabs, settings, added, actions, usual, payments, onAdd = { text, category -> addEntry(text, category) }, onSpeak = { isListening = true },
+                Tabs(state, tabs, settings, added, actions, usual, payments, ::reportNotMine, onAdd = { text, category -> addEntry(text, category) }, onSpeak = { isListening = true },
                     onFill = ::fill, onChooseUsual = { choosesUsual = true },
                 ) { open(it) }
             }
@@ -304,7 +338,7 @@ fun MoneyAppUi(
         if (usual.any { it.usualKey !in settings.usualSeen }) add(Waiting.Usual(usual))
     }.filter { it.key !in putAway }
     val question = if (choosesUsual && usual.isNotEmpty()) Waiting.Usual(usual) else waiting.firstOrNull()
-    if (question != null && payments.size == state.inbox.size && opening > 0 && page == Home && scan == Scan.None && !isListening && asked == null) {
+    if (question != null && payments.size == state.inbox.size && opening > 0 && page == Home && scan == Scan.None && !isListening && asked == null && notMine == null) {
         WaitingSheet(
             question, more = if (choosesUsual) 0 else waiting.size - 1,
             answers = WaitingAnswers(
@@ -320,6 +354,12 @@ fun MoneyAppUi(
                 },
                 addPayment = { feel(Touch.SAVED); actions.add(it) },
                 leavePayment = { feel(Touch.UNPICK); actions.ignore(it) },
+                makeRoutine = { message, guess ->
+                    feel(Touch.SAVED)
+                    actions.add(message)
+                    open(Page(Kind.ROUTINE, text = guess.entry.note, category = guess.entry.category, cents = message.amountCents, date = message.date.plusMonths(1)))
+                },
+                notMine = ::reportNotMine,
                 addUsual = { ticked, others ->
                     choosesUsual = false
                     if (ticked.isNotEmpty()) { feel(Touch.SAVED); actions.saveAll(ticked) }
@@ -333,6 +373,7 @@ fun MoneyAppUi(
             },
         )
     }
+    notMine?.let { (what, wasRefused) -> NotMineDialog(what, wasRefused) { notMine = null } }
     if (isListening) {
         VoiceSheet(
             onText = { isListening = false; addEntry(it) },
@@ -361,6 +402,7 @@ private fun Tabs(
     actions: MoneyActions,
     usual: List<Txn>,
     payments: List<Pair<BankMessage, Guess>>,
+    onNotMine: (BankMessage) -> Unit,
     onAdd: (String, Category?) -> Unit,
     onSpeak: () -> Unit,
     onFill: (Draft) -> Unit,
@@ -393,6 +435,7 @@ private fun Tabs(
                 TilesOnlyWhen(isInFront) { when (Tab.entries[index]) {
                     Tab.HOME -> HomeScreen(
                         state, onOpen = ::openEntry,
+                        onAccount = { onOpen(Page(if (it.name.isBlank()) Kind.ACCOUNT_FORM else Kind.ACCOUNT, accountKey(it.digits), text = it.digits)) },
                         quick = {
                             QuickPanel(
                                 settings.quickButtons, state.txns,
@@ -407,6 +450,7 @@ private fun Tabs(
                                 state, settings, usual, payments, onFill,
                                 onAddMessage = { feel(Touch.SAVED); actions.add(it) },
                                 onIgnoreMessage = { feel(Touch.UNPICK); actions.ignore(it) },
+                                onNotMine = onNotMine,
                                 onAddUsual = { feel(Touch.SAVED); actions.saveAll(it) },
                                 onChooseUsual = onChooseUsual,
                                 onNotToday = { feel(Touch.UNPICK); settings.refuseUsual(it) },

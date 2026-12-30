@@ -35,7 +35,14 @@ The figures in these pictures are made up.
 - **HNB messages**, if you turn them on: when the bank texts you about a payment, a notification pops up, also while
   the app is closed. A shop it knows needs one tap on Add. Otherwise the form opens with the amount filled in, and what
   you answer is remembered for that place. Until you add a payment or leave it out, it is asked again each time you
-  open the app. Codes, adverts, cash withdrawals and refused payments are skipped, and nothing is counted twice.
+  open the app. Codes and adverts are skipped, and nothing is counted twice.
+- **Your bank accounts.** The app finds them in HNB's messages and shows what is in each one, and the total as
+  "My money". You name them and say which is for saving, which gets the salary and which has the card. Tap one to see
+  what came and went. Money moved between your own accounts counts as moved, not as spent. So does cash from an ATM;
+  only the bank's fee is added as spending, and Home shows how much of the cash you haven't noted yet.
+- **Payments that may not be yours.** You get a warning when an app or subscription that isn't in your routines takes
+  money, when HNB refuses a payment, when something is paid abroad, when the same amount goes again after a month, and
+  when money leaves your savings. Say it's yours, make it a routine, or call HNB. A place you said yes to isn't asked again.
 - **Nothing half typed is lost.** Leave the app in the middle of an entry, and it asks next time whether to go on.
 - **Home screen widget** with this month's spending, Scan, Say it and your quick buttons. One tap adds, without
   opening the app, and offers Undo. Amounts are hidden while the app lock is on. Holding the app's icon shows the same shortcuts.
@@ -120,7 +127,7 @@ Everything is under `app/src/main/java/com/moneybalancer/app`.
 
 | Folder | What is in it |
 |---|---|
-| `model/` | An entry (`Txn`), its `Category`, a `Budget`, a `Routine`, a `KokoRound`, a `BankMessage`, a half-typed entry (`Draft`). To add a category, start in `Category.kt`. |
+| `model/` | An entry (`Txn`), its `Category`, a `Budget`, a `Routine`, a `KokoRound`, a bank `Account`, a `BankMessage`, a half-typed entry (`Draft`). To add a category, start in `Category.kt`. |
 | `data/` | The database (Room), and how an older one is brought up to date. |
 | `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `Analysis` (look back, plan), `Planned` (routines, Koko), `Habits` (what is usual, repeats), `QuickEntry`, `ReceiptParser` and `BillTitle` (bills), `Money`. |
 | `Bookkeeper.kt` | What happens without a tap: booking what is due, reading messages, the daily backup. |
@@ -128,7 +135,7 @@ Everything is under `app/src/main/java/com/moneybalancer/app`.
 | `sorter/` | Works out the category. Start in `CategorySorter.kt`. |
 | `scan/`, `voice/` | Photo to text, speech to text. |
 | `widget/` | The home screen widget and the shortcuts on the icon. |
-| `bank/`, `backup/`, `update/` | HNB's messages and noticing them while the app is closed, the backup file, new versions from GitHub (`Patch.kt` for the small ones). |
+| `bank/`, `backup/`, `update/` | HNB's messages and noticing them while the app is closed, the accounts (`Accounts.kt`) and warnings (`Warnings.kt`), the backup file, new versions from GitHub (`Patch.kt` for the small ones). |
 | `reminder/`, `lock/`, `settings/` | Notifications, the fingerprint lock, saved choices. |
 | `ui/` | The screens, one folder each. `ui/theme/Theme.kt` holds every colour, shape and text style. |
 | `ui/MoneyAppUi.kt` | Which screen is open. |
@@ -195,7 +202,8 @@ got 13 totals and 12 dates; those helped with tuning. The misses are mostly hand
 
 - The app goes online in one place only, `update/Updater.kt`: it asks GitHub for the newest release when you press the
   button, and downloads it. Nothing about you is sent.
-- HNB's messages are read only if you turn that on, only from HNB, and only the payment is kept, not the text.
+- HNB's messages are read only if you turn that on, only from HNB, and only the payment, the balance
+  and the last two digits of the account are kept, not the text. The app has no way to move money or stop a payment.
 - Backups are plain text in the folder you choose. Whoever can open that folder can read them.
 - Voice uses the **phone's own speech service** (usually Google's), which is a separate app. From Android 12 the
   on-device one is used where the phone has it. Otherwise it is asked to work offline, but it may use the internet.
@@ -204,8 +212,9 @@ got 13 totals and 12 dates; those helped with tuning. The misses are mostly hand
 ## Not there yet
 
 - Bills and voice are read in English only.
-- Only HNB's messages are understood. The formats come from public templates, so a new kind may be missed.
-- A payment in dollars isn't taken from a message, because the message doesn't say how many rupees it will be.
+- Only HNB's messages are understood. A new kind of message may be missed, and the wording for refused payments is a guess.
+- For a payment in dollars, the rupees are worked out from the balance before and after. Without a balance you type them.
+- A warning comes with HNB's message, so after the bank has decided. The app can't see a payment coming.
 
 ## Licences
 

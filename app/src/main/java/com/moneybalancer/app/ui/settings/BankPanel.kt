@@ -39,8 +39,8 @@ internal fun BankPanel(settings: AppSettings, actions: MoneyActions) {
     Panel {
         SwitchRow(
             R.drawable.ic_sms, "Read HNB messages",
-            if (isOn) "New payments show up on Home. Only messages from HNB are read, and they stay on this phone."
-            else "Adds card payments and money in from HNB's text messages",
+            if (isOn) "New payments and your accounts show up on Home. Only messages from HNB are read, and they stay on this phone."
+            else "Adds payments and keeps your balances from HNB's text messages",
             isOn = isOn,
         ) { on -> if (!on || isAllowed) actions.turnMessages(on) else question.launch(MESSAGE_PERMISSIONS) }
         if (wasRefused && !isAllowed) {

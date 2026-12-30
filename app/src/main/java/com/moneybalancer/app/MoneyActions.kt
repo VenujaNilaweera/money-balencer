@@ -3,6 +3,7 @@ package com.moneybalancer.app
 import android.net.Uri
 import com.moneybalancer.app.backup.Backup
 import com.moneybalancer.app.logic.Receipt
+import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Draft
@@ -46,6 +47,9 @@ interface MoneyActions {
     suspend fun draftOf(key: String): Draft?
     fun add(message: BankMessage)
     fun ignore(message: BankMessage)
+    fun save(account: Account)
+    /** It comes back with the bank's next message about it. */
+    fun remove(account: Account)
     fun turnMessages(on: Boolean)
 
     /** Remembers the folder and makes the first backup there. Returns whether that worked. */

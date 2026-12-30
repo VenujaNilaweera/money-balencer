@@ -4,12 +4,16 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.moneybalancer.app.data.AppDatabase
+import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.MessageState
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +46,34 @@ class MigrationTest {
         assertEquals(LocalTime.of(12, 40), txns[0].time)
         assertEquals(mapOf(Category.BILLS to 10_000_00L, Category.FOOD to 6_000_00L), database.dao().budgets().first().associate { it.category to it.limitCents })
         assertEquals(emptyList<Any>(), database.dao().routines().first())
+        database.close()
+    }
+
+    /** What 1.1.5 left behind: payments that the bank told about, without their account. */
+    @Test fun version2KeepsItsPayments() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("money.db")
+        val file = context.getDatabasePath("money.db").also { it.parentFile!!.mkdirs() }
+        val made = JSONObject(File("schemas/com.moneybalancer.app.data.AppDatabase/2.json").readText()).getJSONObject("database")
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            val tables = made.getJSONArray("entities")
+            repeat(tables.length()) { i ->
+                val table = tables.getJSONObject(i)
+                fun run(sql: String) = db.execSQL(sql.replace("\${TABLE_NAME}", table.getString("tableName")))
+                run(table.getString("createSql"))
+                table.optJSONArray("indices")?.let { all -> repeat(all.length()) { run(all.getJSONObject(it).getString("createSql")) } }
+            }
+            val setup = made.getJSONArray("setupQueries")
+            repeat(setup.length()) { db.execSQL(setup.getString(it)) }
+            db.execSQL("INSERT INTO bank_message VALUES ('k', 234050, 0, 'Keells Super', 20800, 760, 'ADDED', 5)")
+            db.version = 2
+        }
+        val database = AppDatabase.open(context)
+        assertEquals(
+            BankMessage("k", 2_340_50, false, "Keells Super", LocalDate.ofEpochDay(20800), LocalTime.of(12, 40), MessageState.ADDED, 5),
+            database.dao().bankMessages().first().single(),
+        )
+        assertEquals(emptyList<Any>(), database.dao().accounts().first())
         database.close()
     }
 }

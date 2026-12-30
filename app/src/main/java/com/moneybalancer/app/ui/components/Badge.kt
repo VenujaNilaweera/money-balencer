@@ -162,6 +162,11 @@ fun CategoryTile(category: Category, limit: BudgetState = BudgetState.OK, size: 
     Circle(paper, size) { Symbol(category.icon, ink, size) }
 }
 
+/** A symbol for something that isn't a category, such as an account. */
+@Composable
+fun RoundIcon(@DrawableRes picture: Int, size: Dp = 44.dp) =
+    Circle(MaterialTheme.colorScheme.primaryContainer, size) { Symbol(picture, MaterialTheme.colorScheme.onPrimaryContainer, size) }
+
 @Composable
 private fun Circle(paper: Color, size: Dp, content: @Composable () -> Unit) =
     Box(Modifier.size(size).background(paper, CircleShape), contentAlignment = Alignment.Center) { content() }

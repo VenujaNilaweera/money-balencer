@@ -35,10 +35,8 @@ class BankAndBackupTest {
     @Test fun `everything else is left alone`() {
         listOf(
             "Your OTP is 123456 for purchase of LKR 500.00",
-            "LKR 5,000.00 debited from Ac No:0010XXXX1234 Reason:ATM withdrawal Bal:LKR 1.00",
-            "Transaction declined. Purchase Location: SHOP, Amount(Approx.): 100.00 LKR",
+            "Your OTP is 123456 for purchase of LKR 500.00. *DO NOT SHARE ACCOUNT DETAILS / OTP*",
             "Get 20% off at Keells with your HNB card this weekend!",
-            "Purchase, Location: OPENAI, Amount(Approx.): 20.00 USD",
         ).forEach { assertNull(it, read(it)) }
         assertTrue(isFromBank("HNB") && isFromBank("HNB-Alerts"))
         assertFalse(isFromBank("+94771234567") || isFromBank("Dialog") || isFromBank(null))
@@ -60,6 +58,7 @@ class BankAndBackupTest {
         budgets = listOf(Budget(Category.FOOD, 20_000_00)),
         routines = listOf(Routine(4, "Wi-Fi", 3_200_00, Category.BILLS, today, dayOfMonth = 31)),
         rounds = kokoRounds("Softlogic", 10_000_00, today, 99, Category.SHOPPING),
+        accounts = listOf(Account("34", "Rainy | day", AccountUse.SAVINGS, 0, LocalDateTime.of(2026, 12, 28, 8, 1)), Account("56", balanceCents = 75_000_25, balanceAt = LocalDateTime.of(2026, 12, 27, 9, 0))),
         settings = mapOf("plan" to "INCOME 5,FOOD 6", "notRoutines" to "a\nb"),
     )
 
@@ -69,11 +68,12 @@ class BankAndBackupTest {
         assertEquals(all.budgets, back.budgets)
         assertEquals(all.routines.map { it.copy(id = 0) }, back.routines)
         assertEquals(all.rounds, back.rounds)
+        assertEquals(all.accounts, back.accounts)
         assertEquals(all.settings, back.settings)
     }
 
     @Test fun `restoring twice adds nothing twice`() {
-        assertEquals(0, newIn(all, all).run { txns.size + budgets.size + routines.size + rounds.size })
+        assertEquals(0, newIn(all, all).run { txns.size + budgets.size + routines.size + rounds.size + accounts.size })
         // Two equal teas in the file, one in the app: one is missing.
         assertEquals(listOf("Tea"), newIn(all, all.copy(txns = all.txns.dropLast(1))).txns.map { it.note })
     }

@@ -2,6 +2,7 @@ package com.moneybalancer.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,12 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneybalancer.app.R
+import com.moneybalancer.app.bank.callBank
 import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.logic.parseCents
 import com.moneybalancer.app.logic.usualKey
@@ -41,6 +45,8 @@ import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.Warning
+import com.moneybalancer.app.model.concern
 import com.moneybalancer.app.model.date
 import com.moneybalancer.app.model.title
 import com.moneybalancer.app.model.toDraft
@@ -68,6 +74,9 @@ class WaitingAnswers(
     val dropDraft: () -> Unit,
     val addPayment: (BankMessage) -> Unit,
     val leavePayment: (BankMessage) -> Unit,
+    /** Adds the payment and opens the form for a routine that is like it. */
+    val makeRoutine: (BankMessage, Guess) -> Unit,
+    val notMine: (BankMessage) -> Unit,
     /** Adds the ticked ones; the others were not bought today. */
     val addUsual: (ticked: List<Txn>, others: List<Txn>) -> Unit,
 )
@@ -84,7 +93,7 @@ fun WaitingSheet(first: Waiting, more: Int, answers: WaitingAnswers, onPutAway: 
             key(first.key) {
                 when (first) {
                     is Waiting.Unfinished -> UnfinishedQuestion(first.draft, answers)
-                    is Waiting.Payment -> PaymentQuestion(first.message, first.guess, answers)
+                    is Waiting.Payment -> if (first.message.warning != null) WarningQuestion(first.message, first.guess, answers) else PaymentQuestion(first.message, first.guess, answers)
                     is Waiting.Usual -> UsualQuestion(first.entries, answers)
                 }
             }
@@ -109,6 +118,45 @@ private fun PaymentQuestion(message: BankMessage, guess: Guess, answers: Waiting
         if (guess.isSure) TextButton(onClick = { answers.fill(guess.toDraft()) }) { Text("Change") }
         TextButton(onClick = { answers.leavePayment(message) }) { Text("Leave it out") }
     }
+}
+
+@Composable
+private fun WarningQuestion(message: BankMessage, guess: Guess, answers: WaitingAnswers) {
+    val moment = listOfNotNull(dayLabel(message.date), message.time?.let(::timeLabel)).joinToString(", ")
+    Question(message.title, "${message.concern}\n$moment", message.place, guess.entry.category)
+    MainButton("It's mine", Modifier.fillMaxWidth()) {
+        when {
+            message.warning == Warning.REFUSED -> answers.leavePayment(message) // no money is gone
+            guess.isSure -> answers.addPayment(message)
+            else -> answers.fill(guess.toDraft())
+        }
+    }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        if (guess.isSure && message.warning in setOf(Warning.SUBSCRIPTION, Warning.REPEATS)) {
+            TextButton(onClick = { answers.makeRoutine(message, guess) }) { Text("Mine, every month") }
+        }
+        TextButton(onClick = { answers.notMine(message) }) { Text("Not mine", color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+/** What to do about a payment the user didn't make. The app only reads, so the bank has to act. */
+@Composable
+fun NotMineDialog(what: String, wasRefused: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        modifier = Modifier.feelsTaps(),
+        onDismissRequest = onDismiss,
+        title = { Text("Tell HNB now") },
+        text = {
+            Text(
+                if (wasRefused) "$what, and HNB stopped it. Ask HNB to block your card, so nobody can try again. This app only reads messages and can't block anything."
+                else "$what. Ask HNB to block your card and to get the money back. If it's a subscription, cancel it with them as well. " +
+                    "This app only reads messages and can't stop a payment.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { callBank(context); onDismiss() }) { Text("Call HNB") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

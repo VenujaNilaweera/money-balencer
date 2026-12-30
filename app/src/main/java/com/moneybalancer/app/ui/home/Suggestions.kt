@@ -24,10 +24,12 @@ import com.moneybalancer.app.logic.formatRupees
 import com.moneybalancer.app.logic.likelyRoutine
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
-import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.Guess
+import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.Warning
+import com.moneybalancer.app.model.concern
 import com.moneybalancer.app.model.title
 import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.ui.components.EntryBadge
@@ -49,6 +51,7 @@ fun Suggestions(
     onFill: (Draft) -> Unit,
     onAddMessage: (BankMessage) -> Unit,
     onIgnoreMessage: (BankMessage) -> Unit,
+    onNotMine: (BankMessage) -> Unit,
     onAddUsual: (List<Txn>) -> Unit,
     onChooseUsual: () -> Unit,
     onNotToday: (List<Txn>) -> Unit,
@@ -58,6 +61,20 @@ fun Suggestions(
     Column {
         payments.take(SHOWN_AT_ONCE).forEach { (message, guess) ->
             val (entry, isSure) = guess
+            message.concern?.let { concern ->
+                NoticeCard(
+                    badge = { NameBadge(message.place.ifBlank { "?" }, entry.category) }, title = message.title, text = concern,
+                    yes = "It's mine", onYes = {
+                        when {
+                            message.warning == Warning.REFUSED -> onIgnoreMessage(message)
+                            isSure -> onAddMessage(message)
+                            else -> onFill(guess.toDraft())
+                        }
+                    },
+                    no = "Not mine", onNo = { onNotMine(message) },
+                )
+                return@forEach
+            }
             NoticeCard(
                 badge = { EntryBadge(message.place, entry.category) },
                 title = message.title,

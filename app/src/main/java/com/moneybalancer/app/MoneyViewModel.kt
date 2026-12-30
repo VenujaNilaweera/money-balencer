@@ -15,8 +15,8 @@ import com.moneybalancer.app.backup.writeTable
 import com.moneybalancer.app.bank.MessageWatch
 import com.moneybalancer.app.logic.BudgetState
 import com.moneybalancer.app.logic.BudgetStatus
-import com.moneybalancer.app.logic.MonthReport
 import com.moneybalancer.app.logic.KokoShot
+import com.moneybalancer.app.logic.MonthReport
 import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.logic.buildMonthReport
 import com.moneybalancer.app.logic.isTitle
@@ -24,6 +24,7 @@ import com.moneybalancer.app.logic.named
 import com.moneybalancer.app.logic.parseReceipt
 import com.moneybalancer.app.logic.readKoko
 import com.moneybalancer.app.logic.showsKoko
+import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
@@ -67,6 +68,9 @@ data class UiState(
     /** Payments the bank told about that wait for a yes or no. */
     val inbox: List<BankMessage> = emptyList(),
     val today: LocalDate = LocalDate.now(),
+    val accounts: List<Account> = emptyList(),
+    /** Everything the bank told, dealt with or not. */
+    val messages: List<BankMessage> = emptyList(),
 )
 
 /** An entry that was just saved. */
@@ -97,13 +101,15 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
     /** Null until the saved data has loaded. */
     val state: StateFlow<UiState?> =
         combine(
-            combine(dao.txns(), dao.budgets(), dao.routines(), dao.kokoRounds(), dao.bankMessages()) { txns, budgets, routines, rounds, messages ->
+            combine(dao.txns(), dao.budgets(), dao.routines(), dao.kokoRounds(), combine(dao.bankMessages(), dao.accounts(), ::Pair)) { txns, budgets, routines, rounds, (messages, accounts) ->
                 { month: YearMonth, today: LocalDate ->
                     UiState(
                         month = month,
                         report = buildMonthReport(txns, budgets, month, today, routines, rounds),
                         txns = txns, routines = routines, rounds = rounds,
-                        inbox = messages.filter { it.state == MessageState.NEW }, today = today,
+                        // A warning is asked about first.
+                        inbox = messages.filter { it.state == MessageState.NEW }.sortedBy { it.warning == null }, today = today,
+                        accounts = accounts, messages = messages,
                     )
                 }
             },
@@ -269,6 +275,14 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     override fun ignore(message: BankMessage) {
         writeScope.launch { bookkeeper.ignore(message.key) }
+    }
+
+    override fun save(account: Account) {
+        writeScope.launch { dao.saveAccounts(listOf(account)) }
+    }
+
+    override fun remove(account: Account) {
+        writeScope.launch { dao.deleteAccount(account.digits) }
     }
 
     override fun turnMessages(on: Boolean) {

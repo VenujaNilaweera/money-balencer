@@ -2,6 +2,8 @@ package com.moneybalancer.app.backup
 
 import com.moneybalancer.app.logic.centsToInput
 import com.moneybalancer.app.logic.parseCents
+import com.moneybalancer.app.model.Account
+import com.moneybalancer.app.model.AccountUse
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.KokoRound
@@ -18,6 +20,7 @@ data class AllData(
     val budgets: List<Budget>,
     val routines: List<Routine>,
     val rounds: List<KokoRound>,
+    val accounts: List<Account> = emptyList(),
     /** Settings and the plan, by name. */
     val settings: Map<String, String> = emptyMap(),
 )
@@ -48,6 +51,7 @@ fun writeBackup(data: AllData, made: LocalDateTime): String = buildString {
     section("Koko", "buy | shop | category | round | amount | date | paid", data.rounds.map {
         listOf(it.purchase, it.shop, it.category.name, it.number, centsToInput(it.amountCents), it.date, if (it.isPaid) "yes" else "no")
     })
+    section("Accounts", "last digits | name | for | cents in it | as of", data.accounts.map { listOf(it.digits, it.name, it.use.name, it.balanceCents, it.balanceAt) })
     section("Settings", "name | value", data.settings.toSortedMap().map { listOf(it.key, it.value) })
     appendLine("\nEnd")
 }
@@ -85,6 +89,7 @@ fun readBackup(text: String): Backup {
             budgets = read("Limits") { Budget(category(it[0]), cents(it[1])) },
             routines = read("Routines") { Routine(0, it[0], cents(it[1]), category(it[2]), LocalDate.parse(it[3]), it[4].toInt(), it[5].toInt()) },
             rounds = read("Koko") { KokoRound(0, it[0].toLong(), it[1], category(it[2]), it[3].toInt(), cents(it[4]), LocalDate.parse(it[5]), it[6] == "yes") },
+            accounts = read("Accounts") { Account(it[0], it[1], AccountUse.valueOf(it[2]), it[3].toLong(), LocalDateTime.parse(it[4])) },
             settings = read("Settings") { it[0] to it[1] }.toMap(),
         ),
     )
@@ -111,6 +116,7 @@ fun newIn(from: AllData, have: AllData): AllData {
         budgets = from.budgets.filter { b -> have.budgets.none { it.category == b.category } },
         routines = from.routines.without(have.routines) { it.name.lowercase() },
         rounds = from.rounds.filter { r -> have.rounds.none { it.purchase == r.purchase && it.number == r.number } },
+        accounts = from.accounts.filter { a -> have.accounts.none { it.digits == a.digits } },
         settings = from.settings,
     )
 }

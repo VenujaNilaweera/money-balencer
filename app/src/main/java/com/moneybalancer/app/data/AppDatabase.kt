@@ -2,35 +2,38 @@ package com.moneybalancer.app.data
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.Database
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.moneybalancer.app.backup.AllData
 import com.moneybalancer.app.backup.newIn
 import com.moneybalancer.app.logic.Due
+import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.BankMessage
+import com.moneybalancer.app.model.Budget
+import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.Routine
-import kotlinx.coroutines.flow.first
-import androidx.room.Database
-import androidx.room.Query
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.TypeConverter
-import androidx.room.TypeConverters
-import androidx.room.Upsert
-import com.moneybalancer.app.model.Budget
-import com.moneybalancer.app.model.Category
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.minuteOfDay
 import com.moneybalancer.app.model.timeAt
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 @Dao
 interface MoneyDao {
@@ -77,6 +80,18 @@ interface MoneyDao {
     @Query("SELECT * FROM bank_message ORDER BY date DESC, time DESC")
     fun bankMessages(): Flow<List<BankMessage>>
 
+    @Query("SELECT * FROM account")
+    fun accounts(): Flow<List<Account>>
+
+    @Upsert
+    suspend fun saveAccounts(accounts: List<Account>)
+
+    @Query("DELETE FROM account WHERE digits = :digits")
+    suspend fun deleteAccount(digits: String)
+
+    @Upsert
+    suspend fun saveMessages(messages: List<BankMessage>)
+
     /** A message that is already known keeps its state. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addMessages(messages: List<BankMessage>)
@@ -109,19 +124,22 @@ interface MoneyDao {
     suspend fun restore(data: AllData, replace: Boolean) {
         if (replace) {
             clearTxns(); clearBudgets(); clearRoutines(); clearKoko()
+            if (data.accounts.isNotEmpty()) clearAccounts()
         }
-        val old = AllData(txns().first(), budgets().first(), routines().first(), kokoRounds().first())
+        val old = AllData(txns().first(), budgets().first(), routines().first(), kokoRounds().first(), accounts().first())
         val new = newIn(data, old)
         new.txns.forEach { save(it.copy(id = 0)) }
         new.budgets.forEach { save(it) }
         new.routines.forEach { save(it.copy(id = 0)) }
         save(new.rounds.map { it.copy(id = 0) })
+        saveAccounts(new.accounts)
     }
 
     @Query("DELETE FROM txn") suspend fun clearTxns()
     @Query("DELETE FROM budget") suspend fun clearBudgets()
     @Query("DELETE FROM routine") suspend fun clearRoutines()
     @Query("DELETE FROM koko_round") suspend fun clearKoko()
+    @Query("DELETE FROM account") suspend fun clearAccounts()
 }
 
 class TimeConverters {
@@ -129,6 +147,8 @@ class TimeConverters {
     @TypeConverter fun fromEpochDay(day: Long): LocalDate = LocalDate.ofEpochDay(day)
     @TypeConverter fun toMinutes(time: LocalTime?): Int? = time?.minuteOfDay
     @TypeConverter fun fromMinutes(minutes: Int?): LocalTime? = minutes?.let(::timeAt)
+    @TypeConverter fun toSeconds(moment: LocalDateTime): Long = moment.toEpochSecond(ZoneOffset.UTC)
+    @TypeConverter fun fromSeconds(seconds: Long): LocalDateTime = LocalDateTime.ofEpochSecond(seconds, 0, ZoneOffset.UTC)
 }
 
 /**
@@ -158,14 +178,31 @@ internal val ToVersion2 = object : Migration(1, 2) {
     }
 }
 
+/** Version 3 adds the bank accounts, and what a bank message says about them. */
+internal val ToVersion3 = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        listOf(
+            "ALTER TABLE bank_message ADD COLUMN movement TEXT NOT NULL DEFAULT 'CARD'",
+            "ALTER TABLE bank_message ADD COLUMN account TEXT",
+            "ALTER TABLE bank_message ADD COLUMN balanceCents INTEGER",
+            "ALTER TABLE bank_message ADD COLUMN feeCents INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE bank_message ADD COLUMN original TEXT",
+            "ALTER TABLE bank_message ADD COLUMN isAbroad INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE bank_message ADD COLUMN warning TEXT",
+            "CREATE TABLE IF NOT EXISTS `account` (`digits` TEXT NOT NULL, `name` TEXT NOT NULL, `use` TEXT NOT NULL, " +
+                "`balanceCents` INTEGER NOT NULL, `balanceAt` INTEGER NOT NULL, PRIMARY KEY(`digits`))",
+        ).forEach(connection::execSQL)
+    }
+}
+
 /** Raising [version] needs a Migration; without one the app fails instead of erasing data. */
-@Database(entities = [Txn::class, Budget::class, Routine::class, KokoRound::class, BankMessage::class], version = 2)
+@Database(entities = [Txn::class, Budget::class, Routine::class, KokoRound::class, BankMessage::class, Account::class], version = 3)
 @TypeConverters(TimeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): MoneyDao
 
     companion object {
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "money.db").addMigrations(ToVersion2).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "money.db").addMigrations(ToVersion2, ToVersion3).build()
     }
 }

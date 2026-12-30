@@ -47,6 +47,11 @@ android {
         }
     }
 
+    lint {
+        // Looked at in every release build: a call that older phones don't have closes the app on them.
+        fatal += "NewApi"
+    }
+
     buildTypes {
         debug {
             // Installs next to the real app, with its own data.
