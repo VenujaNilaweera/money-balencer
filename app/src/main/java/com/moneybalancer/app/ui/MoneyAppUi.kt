@@ -52,19 +52,25 @@ import com.moneybalancer.app.R
 import com.moneybalancer.app.Scan
 import com.moneybalancer.app.UiState
 import com.moneybalancer.app.logic.BudgetState
+import com.moneybalancer.app.logic.DAYS_A_MONTH
 import com.moneybalancer.app.logic.formatRupees
+import com.moneybalancer.app.logic.lastPetrol
+import com.moneybalancer.app.logic.normalDay
 import com.moneybalancer.app.logic.quickAdd
 import com.moneybalancer.app.logic.tripName
 import com.moneybalancer.app.logic.usualKey
 import com.moneybalancer.app.logic.usualToday
+import com.moneybalancer.app.logic.yourValues
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Comparison
 import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.Routine
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.model.Warning
+import com.moneybalancer.app.model.Way
 import com.moneybalancer.app.model.title
 import com.moneybalancer.app.settings.AppSettings
 import com.moneybalancer.app.ui.accounts.AccountForm
@@ -76,6 +82,8 @@ import com.moneybalancer.app.ui.bar.TabItem
 import com.moneybalancer.app.ui.bar.behindGlass
 import com.moneybalancer.app.ui.bar.rememberBackdrop
 import com.moneybalancer.app.ui.budgets.BudgetScreen
+import com.moneybalancer.app.ui.calculator.CalculatorScreen
+import com.moneybalancer.app.ui.calculator.ComparePage
 import com.moneybalancer.app.ui.components.MonthSwitcher
 import com.moneybalancer.app.ui.components.SettingsButton
 import com.moneybalancer.app.ui.entry.EntryScreen
@@ -92,11 +100,13 @@ import com.moneybalancer.app.ui.home.WaitingSheet
 import com.moneybalancer.app.ui.motion.ADD_KEY
 import com.moneybalancer.app.ui.motion.ADD_KOKO_KEY
 import com.moneybalancer.app.ui.motion.ADD_ROUTINE_KEY
+import com.moneybalancer.app.ui.motion.COMPARE_KEY
 import com.moneybalancer.app.ui.motion.SCAN_KEY
 import com.moneybalancer.app.ui.motion.SETTINGS_KEY
 import com.moneybalancer.app.ui.motion.StretchingPages
 import com.moneybalancer.app.ui.motion.TilesOnlyWhen
 import com.moneybalancer.app.ui.motion.accountKey
+import com.moneybalancer.app.ui.motion.comparisonKey
 import com.moneybalancer.app.ui.motion.entryKey
 import com.moneybalancer.app.ui.motion.kokoKey
 import com.moneybalancer.app.ui.motion.opensFrom
@@ -122,9 +132,10 @@ private enum class Tab(val label: String, val icon: Int) {
     ROUTINES("Routines", R.drawable.ic_event_repeat),
     ANALYZER("Analyzer", R.drawable.ic_bubble_chart),
     BUDGETS("Budgets", R.drawable.ic_savings),
+    CALCULATOR("Calculator", R.drawable.ic_calculate),
 }
 
-private enum class Kind { TABS, ENTRY, CAMERA, SETTINGS, ROUTINE, KOKO, ACCOUNT, ACCOUNT_FORM }
+private enum class Kind { TABS, ENTRY, CAMERA, SETTINGS, ROUTINE, KOKO, ACCOUNT, ACCOUNT_FORM, COMPARISON }
 
 /** One page of the app. Serializable, so the open one survives a restart. */
 private data class Page(
@@ -145,6 +156,7 @@ private data class Page(
 ) : Serializable
 
 private val Home = Page(Kind.TABS)
+private const val WITH_NORMAL_DAY = "normal day"
 private const val BUILD_AHEAD_MS = 600L
 
 @Composable
@@ -268,6 +280,20 @@ fun MoneyAppUi(
                 val account = remember { state.accounts.find { it.digits == shown.text } }
                 if (account == null) LaunchedEffect(Unit) { close() }
                 else AccountForm(account, onSave = { actions.save(it); close() }, onRemove = { actions.remove(account); close() }, onClose = { close() })
+            }
+            Kind.COMPARISON -> Box(opened) {
+                val saved = remember { state.comparisons.find { it.id == shown.editId } }
+                val day = remember(state.txns) { normalDay(state.txns, state.today) }
+                val start = remember {
+                    saved ?: Comparison(
+                        System.currentTimeMillis(), "Getting to work", DAYS_A_MONTH,
+                        listOf(Way("Now", if (shown.text == WITH_NORMAL_DAY) day?.costs.orEmpty() else emptyList()), Way("New way")),
+                    )
+                }
+                ComparePage(
+                    start, isNew = saved == null, remember(state.txns, state.routines, state.sums) { yourValues(state.txns, state.routines, state.sums, state.today) },
+                    day, remember { lastPetrol(state.comparisons) }, onSave = actions::save, onDelete = actions::delete, onClose = { close() },
+                )
             }
             Kind.KOKO -> Box(opened) {
                 val rounds = remember { state.rounds.filter { it.purchase == shown.editId }.sortedBy { it.number } }
@@ -469,12 +495,17 @@ private fun Tabs(
                     )
                     Tab.ANALYZER -> AnalyzerScreen(state, settings.plan, settings::keepPlan, actions::usePlan, ::openEntry)
                     Tab.BUDGETS -> BudgetScreen(state, actions::setBudget)
+                    Tab.CALCULATOR -> CalculatorScreen(
+                        state, onOpen = { onOpen(Page(Kind.COMPARISON, comparisonKey(it.id), it.id)) },
+                        onNew = { withNormalDay -> onOpen(Page(Kind.COMPARISON, COMPARE_KEY, text = if (withNormalDay) WITH_NORMAL_DAY else "")) },
+                        onSave = actions::save, onDelete = actions::delete,
+                    )
                 } }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp)) {
             SnackbarHost(messages)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TabBar(Tab.entries.map { TabItem(it.label, it.icon) }, tabs, backdrop, Modifier.weight(1f))
                 AddButton { feel(Touch.TAP); onAdd("", null) }
             }

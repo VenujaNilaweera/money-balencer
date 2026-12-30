@@ -59,6 +59,8 @@ class BankAndBackupTest {
         routines = listOf(Routine(4, "Wi-Fi", 3_200_00, Category.BILLS, today, dayOfMonth = 31)),
         rounds = kokoRounds("Softlogic", 10_000_00, today, 99, Category.SHOPPING),
         accounts = listOf(Account("34", "Rainy | day", AccountUse.SAVINGS, 0, LocalDateTime.of(2026, 12, 28, 8, 1)), Account("56", balanceCents = 75_000_25, balanceAt = LocalDateTime.of(2026, 12, 27, 9, 0))),
+        comparisons = listOf(Comparison(7, "To | work", 22, listOf(Way("Now", listOf(Cost("Bus\\", 45_00, 2, id = 1))), Way("New way")))),
+        sums = listOf(SavedSum(8, "45{Bus} + 60 × 30", "A day")),
         settings = mapOf("plan" to "INCOME 5,FOOD 6", "notRoutines" to "a\nb"),
     )
 
@@ -69,11 +71,13 @@ class BankAndBackupTest {
         assertEquals(all.routines.map { it.copy(id = 0) }, back.routines)
         assertEquals(all.rounds, back.rounds)
         assertEquals(all.accounts, back.accounts)
+        assertEquals(all.comparisons, back.comparisons)
+        assertEquals(all.sums, back.sums)
         assertEquals(all.settings, back.settings)
     }
 
     @Test fun `restoring twice adds nothing twice`() {
-        assertEquals(0, newIn(all, all).run { txns.size + budgets.size + routines.size + rounds.size + accounts.size })
+        assertEquals(0, newIn(all, all).run { txns.size + budgets.size + routines.size + rounds.size + accounts.size + comparisons.size + sums.size })
         // Two equal teas in the file, one in the app: one is missing.
         assertEquals(listOf("Tea"), newIn(all, all.copy(txns = all.txns.dropLast(1))).txns.map { it.note })
     }

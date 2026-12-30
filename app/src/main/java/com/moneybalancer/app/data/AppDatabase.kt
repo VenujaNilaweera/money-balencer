@@ -22,12 +22,17 @@ import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Comparison
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.Routine
+import com.moneybalancer.app.model.SavedSum
 import com.moneybalancer.app.model.Txn
+import com.moneybalancer.app.model.Way
 import com.moneybalancer.app.model.minuteOfDay
 import com.moneybalancer.app.model.timeAt
+import com.moneybalancer.app.model.waysFromText
+import com.moneybalancer.app.model.waysToText
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -103,6 +108,28 @@ interface MoneyDao {
     @Query("UPDATE bank_message SET state = 'ADDED' WHERE `key` = :key AND state = 'NEW'")
     suspend fun claimMessage(key: String): Int
 
+    @Query("SELECT * FROM comparison ORDER BY id DESC")
+    fun comparisons(): Flow<List<Comparison>>
+
+    @Upsert
+    suspend fun save(comparison: Comparison)
+
+    @Query("DELETE FROM comparison WHERE id = :id")
+    suspend fun deleteComparison(id: Long)
+
+    @Query("SELECT * FROM saved_sum ORDER BY id DESC")
+    fun sums(): Flow<List<SavedSum>>
+
+    @Upsert
+    suspend fun save(sum: SavedSum)
+
+    @Query("DELETE FROM saved_sum WHERE id = :id")
+    suspend fun deleteSum(id: Long)
+
+    /** Old sums without a name make room for new ones. */
+    @Query("DELETE FROM saved_sum WHERE name = '' AND id NOT IN (SELECT id FROM saved_sum WHERE name = '' ORDER BY id DESC LIMIT :most)")
+    suspend fun trimSums(most: Int)
+
     /** Turns a waiting message into [txn], once only. Null when it isn't waiting any more. */
     @Transaction
     suspend fun addFromMessage(key: String, txn: Txn): Txn? {
@@ -124,15 +151,20 @@ interface MoneyDao {
     suspend fun restore(data: AllData, replace: Boolean) {
         if (replace) {
             clearTxns(); clearBudgets(); clearRoutines(); clearKoko()
+            // A backup from before these existed must not empty them.
             if (data.accounts.isNotEmpty()) clearAccounts()
+            if (data.comparisons.isNotEmpty()) clearComparisons()
+            if (data.sums.isNotEmpty()) clearSums()
         }
-        val old = AllData(txns().first(), budgets().first(), routines().first(), kokoRounds().first(), accounts().first())
+        val old = AllData(txns().first(), budgets().first(), routines().first(), kokoRounds().first(), accounts().first(), comparisons().first(), sums().first())
         val new = newIn(data, old)
         new.txns.forEach { save(it.copy(id = 0)) }
         new.budgets.forEach { save(it) }
         new.routines.forEach { save(it.copy(id = 0)) }
         save(new.rounds.map { it.copy(id = 0) })
         saveAccounts(new.accounts)
+        new.comparisons.forEach { save(it) }
+        new.sums.forEach { save(it) }
     }
 
     @Query("DELETE FROM txn") suspend fun clearTxns()
@@ -140,9 +172,13 @@ interface MoneyDao {
     @Query("DELETE FROM routine") suspend fun clearRoutines()
     @Query("DELETE FROM koko_round") suspend fun clearKoko()
     @Query("DELETE FROM account") suspend fun clearAccounts()
+    @Query("DELETE FROM comparison") suspend fun clearComparisons()
+    @Query("DELETE FROM saved_sum") suspend fun clearSums()
 }
 
-class TimeConverters {
+class Converters {
+    @TypeConverter fun toText(ways: List<Way>): String = waysToText(ways)
+    @TypeConverter fun fromText(text: String): List<Way> = waysFromText(text)
     @TypeConverter fun toEpochDay(date: LocalDate): Long = date.toEpochDay()
     @TypeConverter fun fromEpochDay(day: Long): LocalDate = LocalDate.ofEpochDay(day)
     @TypeConverter fun toMinutes(time: LocalTime?): Int? = time?.minuteOfDay
@@ -195,14 +231,28 @@ internal val ToVersion3 = object : Migration(2, 3) {
     }
 }
 
+/** Version 4 adds the calculator: ways that were compared, and sums. */
+internal val ToVersion4 = object : Migration(3, 4) {
+    override fun migrate(connection: SQLiteConnection) {
+        listOf(
+            "CREATE TABLE IF NOT EXISTS `comparison` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, `days` INTEGER NOT NULL, " +
+                "`ways` TEXT NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE TABLE IF NOT EXISTS `saved_sum` (`id` INTEGER NOT NULL, `text` TEXT NOT NULL, `name` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        ).forEach(connection::execSQL)
+    }
+}
+
 /** Raising [version] needs a Migration; without one the app fails instead of erasing data. */
-@Database(entities = [Txn::class, Budget::class, Routine::class, KokoRound::class, BankMessage::class, Account::class], version = 3)
-@TypeConverters(TimeConverters::class)
+@Database(
+    entities = [Txn::class, Budget::class, Routine::class, KokoRound::class, BankMessage::class, Account::class, Comparison::class, SavedSum::class],
+    version = 4,
+)
+@TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): MoneyDao
 
     companion object {
         fun open(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "money.db").addMigrations(ToVersion2, ToVersion3).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "money.db").addMigrations(ToVersion2, ToVersion3, ToVersion4).build()
     }
 }

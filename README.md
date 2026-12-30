@@ -11,9 +11,9 @@ press "Check for updates".
 |---|---|---|---|---|
 | ![Home](docs/light-home.png) | ![Routines](docs/light-routines.png) | ![Analyzer](docs/light-analyzer.png) | ![Plan ahead](docs/light-plan.png) | ![Budgets](docs/light-budgets.png) |
 
-| Add | Koko | Settings | Dark home | Dark analyzer |
-|---|---|---|---|---|
-| ![Add](docs/add-typed.png) | ![Koko](docs/koko.png) | ![Settings](docs/settings.png) | ![Dark home](docs/dark-home.png) | ![Dark analyzer](docs/dark-analyzer.png) |
+| Compare | Calculator | Add | Koko | Settings | Dark home | Dark analyzer |
+|---|---|---|---|---|---|---|
+| ![Compare](docs/compare.png) | ![Calculator](docs/calculator.png) | ![Add](docs/add-typed.png) | ![Koko](docs/koko.png) | ![Settings](docs/settings.png) | ![Dark home](docs/dark-home.png) | ![Dark analyzer](docs/dark-analyzer.png) |
 
 ![A scanned bill](docs/scan-good.png)
 
@@ -63,6 +63,11 @@ The figures in these pictures are made up.
 - **Look back:** any dates, any mix of categories, as bubbles, bars and months, with a few plain findings.
 - **Plan ahead:** next month's income, fixed payments and usual amounts. Change them, then use them as limits.
 - **Monthly limits** marked OK, Close or Over.
+- **Compare ways to travel:** what each way costs a month, which one is cheapest, and by how much. "Now" starts with
+  a normal day from your own entries. Tap a value, or hold and drag it onto a way: your usual prices, a train season,
+  or petrol by the km. Set how many days a month count. Everything saves itself, with an Undo.
+- **Calculator** with the same values to tap or drag in, one-tap "× 30 days", and every sum kept. A sum with a name
+  becomes a value too.
 
 **Looking after itself**
 
@@ -129,7 +134,7 @@ Everything is under `app/src/main/java/com/moneybalancer/app`.
 |---|---|
 | `model/` | An entry (`Txn`), its `Category`, a `Budget`, a `Routine`, a `KokoRound`, a bank `Account`, a `BankMessage`, a half-typed entry (`Draft`). To add a category, start in `Category.kt`. |
 | `data/` | The database (Room), and how an older one is brought up to date. |
-| `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `Analysis` (look back, plan), `Planned` (routines, Koko), `Habits` (what is usual, repeats), `QuickEntry`, `ReceiptParser` and `BillTitle` (bills), `Money`. |
+| `logic/` | Sums and text reading, with no Android in it: `MonthReport`, `Analysis` (look back, plan), `Planned` (routines, Koko), `Habits` (what is usual, repeats), `QuickEntry`, `ReceiptParser` and `BillTitle` (bills), `Compare` and `Sum` (the calculator), `Money`. |
 | `Bookkeeper.kt` | What happens without a tap: booking what is due, reading messages, the daily backup. |
 | `MoneyViewModel.kt`, `MoneyActions.kt` | Between the screens and the data. |
 | `sorter/` | Works out the category. Start in `CategorySorter.kt`. |

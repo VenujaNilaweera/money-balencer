@@ -28,12 +28,14 @@ import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Budget
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Comparison
 import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.FROM_BANK
 import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.MessageState
 import com.moneybalancer.app.model.Routine
+import com.moneybalancer.app.model.SavedSum
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.scan.readText
@@ -46,6 +48,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +59,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class UiState(
@@ -71,6 +76,9 @@ data class UiState(
     val accounts: List<Account> = emptyList(),
     /** Everything the bank told, dealt with or not. */
     val messages: List<BankMessage> = emptyList(),
+    /** Newest first, both. */
+    val comparisons: List<Comparison> = emptyList(),
+    val sums: List<SavedSum> = emptyList(),
 )
 
 /** An entry that was just saved. */
@@ -87,6 +95,8 @@ sealed interface Scan {
     /** The photo couldn't be opened or the reader stopped. */
     data class Failed(val reason: String) : Scan
 }
+
+private const val MOST_SUMS = 40
 
 class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app), MoneyActions {
     private val dao = (app as MoneyApp).dao
@@ -113,8 +123,8 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
                     )
                 }
             },
-            month, today,
-        ) { make, month, today -> make(month, today) }
+            month, today, dao.comparisons(), dao.sums(),
+        ) { make, month, today, comparisons, sums -> make(month, today).copy(comparisons = comparisons, sums = sums) }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -284,6 +294,20 @@ class MoneyViewModel(app: Application, private val saved: SavedStateHandle) : An
     override fun remove(account: Account) {
         writeScope.launch { dao.deleteAccount(account.digits) }
     }
+
+    /** A comparison is saved with every letter, so the last one has to stay the last. */
+    private val order = Mutex()
+    private fun inOrder(write: suspend () -> Unit) {
+        writeScope.launch(start = CoroutineStart.UNDISPATCHED) { order.withLock { write() } }
+    }
+
+    override fun save(comparison: Comparison) = inOrder { dao.save(comparison) }
+    override fun delete(comparison: Comparison) = inOrder { dao.deleteComparison(comparison.id) }
+    override fun save(sum: SavedSum) = inOrder {
+        dao.save(sum)
+        dao.trimSums(MOST_SUMS)
+    }
+    override fun delete(sum: SavedSum) = inOrder { dao.deleteSum(sum.id) }
 
     override fun turnMessages(on: Boolean) {
         // Older payments are probably part of the balance the user started with.

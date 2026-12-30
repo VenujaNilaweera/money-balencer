@@ -6,10 +6,12 @@ import com.moneybalancer.app.logic.Receipt
 import com.moneybalancer.app.model.Account
 import com.moneybalancer.app.model.BankMessage
 import com.moneybalancer.app.model.Category
+import com.moneybalancer.app.model.Comparison
 import com.moneybalancer.app.model.Draft
 import com.moneybalancer.app.model.Guess
 import com.moneybalancer.app.model.KokoRound
 import com.moneybalancer.app.model.Routine
+import com.moneybalancer.app.model.SavedSum
 import com.moneybalancer.app.model.Txn
 import com.moneybalancer.app.model.TxnType
 import com.moneybalancer.app.sorter.Suggestion
@@ -51,6 +53,11 @@ interface MoneyActions {
     /** It comes back with the bank's next message about it. */
     fun remove(account: Account)
     fun turnMessages(on: Boolean)
+
+    fun save(comparison: Comparison)
+    fun delete(comparison: Comparison)
+    fun save(sum: SavedSum)
+    fun delete(sum: SavedSum)
 
     /** Remembers the folder and makes the first backup there. Returns whether that worked. */
     suspend fun chooseBackupFolder(folder: Uri): Boolean

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,7 +57,8 @@ fun TabBar(tabs: List<TabItem>, pages: PagerState, backdrop: Backdrop, modifier:
     val feel = LocalFeel.current
     val scheme = MaterialTheme.colorScheme
     val onPill = moneyColors.onAction
-    val showsName = !isLargeText
+    // On a narrow phone the name would leave the other tabs too little room to be hit.
+    val showsName = !isLargeText && LocalConfiguration.current.screenWidthDp >= 380
     fun place() = pages.currentPage + pages.currentPageOffsetFraction
     /** 1 for the open tab, 0 for those further than one page away. */
     fun openness(i: Int) = (1f - abs(place() - i)).coerceIn(0f, 1f)
@@ -101,8 +103,8 @@ fun TabBar(tabs: List<TabItem>, pages: PagerState, backdrop: Backdrop, modifier:
             val n = tabs.size
             val edge = 6.dp.roundToPx()
             val height = BAR.roundToPx()
-            val gap = 7.dp.roundToPx()
-            val side = 15.dp.roundToPx()
+            val gap = 6.dp.roundToPx()
+            val side = 12.dp.roundToPx()
             val any = Constraints()
             val icons = parts.subList(1 + n, 1 + 2 * n).map { it.measure(any) }
             val names = parts.drop(1 + 2 * n).map { it.measure(any) }
