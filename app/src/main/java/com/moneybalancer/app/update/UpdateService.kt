@@ -97,15 +97,8 @@ class UpdateService : Service() {
 
         internal fun stopping(context: Context) = Intent(context, UpdateService::class.java).setAction(STOP)
 
-        internal fun intent(context: Context, release: Release) = Intent(context, UpdateService::class.java)
-            .putExtra("version", release.version).putExtra("notes", release.notes).putExtra("url", release.url)
-            .putExtra("bytes", release.bytes).putExtra("sha256", release.sha256)
+        internal fun intent(context: Context, release: Release) = Intent(context, UpdateService::class.java).putExtra("release", release.write())
 
-        private fun Intent.release(): Release? {
-            return Release(
-                getStringExtra("version") ?: return null, getStringExtra("notes").orEmpty(),
-                getStringExtra("url") ?: return null, getLongExtra("bytes", 0), getStringExtra("sha256"),
-            )
-        }
+        private fun Intent.release(): Release? = getStringExtra("release")?.let(Release::read)
     }
 }

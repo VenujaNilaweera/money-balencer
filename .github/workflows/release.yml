@@ -64,6 +64,15 @@ jobs:
           for abi in arm64-v8a armeabi-v7a; do
             cp app/build/outputs/apk/release/app-$abi-release.apk out/money-balancer-$version-$abi.apk
           done
+          # Small files that turn one of the last versions into this one, so the phone needn't download everything.
+          for old in $(git tag --list 'v*' --sort=-v:refname | head -5); do
+            for abi in arm64-v8a armeabi-v7a; do
+              apk=money-balancer-${old#v}-$abi.apk
+              gh release download "$old" --pattern "$apk" --dir old || continue
+              python3 tools/make_patch.py old/$apk out/money-balancer-$version-$abi.apk out/money-balancer-$version-$abi-from-${old#v}.patch ||
+                echo "::warning::No small update from $old for $abi"
+            done
+          done
           before=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           git log --no-merges --reverse --format='- %s' ${before:+"$before"..HEAD} | tail -20 > notes.txt
-          gh release create "v$version" out/*.apk --title "Money Balancer $version" --notes-file notes.txt --target "$GITHUB_SHA"
+          gh release create "v$version" out/* --title "Money Balancer $version" --notes-file notes.txt --target "$GITHUB_SHA"

@@ -9,11 +9,18 @@ import com.moneybalancer.app.update.Release
 import com.moneybalancer.app.update.UpdateService
 import com.moneybalancer.app.update.UpdateState
 import com.moneybalancer.app.update.Updater
+import com.moneybalancer.app.update.asHex
 import com.moneybalancer.app.update.isNewer
+import com.moneybalancer.app.update.sha256
 import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -25,7 +32,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -53,6 +62,9 @@ class UpdaterTest {
             {"name":"money-balancer-$version-armeabi-v7a.apk","size":1,"browser_download_url":"$home/other"},
             {"name":"money-balancer-$version-arm64-v8a.apk","size":${apk.size},"browser_download_url":"$home/apk","digest":"sha256:$sha"}]}""".toByteArray(),
     )
+
+    @get:Rule val temporary = TemporaryFolder()
+    private val folder get() = temporary.root
 
     private val sha = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
 
@@ -123,6 +135,68 @@ class UpdaterTest {
         updater.download(release)
         assertTrue("${updater.state.value}", updater.state.value is UpdateState.Ready)
         assertTrue("$asked", asked[before] > 0)
+    }
+
+    /** An app file with one part that stays and one that changes. */
+    private fun appFile(name: String, code: String) = File(folder, name).also { file ->
+        ZipOutputStream(file.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("assets/model")); zip.write(Random(1).nextBytes(300_000)); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("classes.dex")); zip.write(code.toByteArray()); zip.closeEntry()
+        }
+    }
+
+    private fun publishWithPatch(new: File, patch: ByteArray, from: String) = answer(
+        "/latest", 200,
+        """{"tag_name":"v99.0.1","body":"","assets":[
+            {"name":"m-99.0.1-arm64-v8a-from-0.0.1.patch","size":1,"browser_download_url":"$home/other"},
+            {"name":"m-99.0.1-arm64-v8a-from-$from.patch","size":${patch.size},"browser_download_url":"$home/patch","digest":"sha256:${MessageDigest.getInstance("SHA-256").digest(patch).asHex()}"},
+            {"name":"m-99.0.1-arm64-v8a.apk","size":${new.length()},"browser_download_url":"$home/whole","digest":"sha256:${new.sha256().asHex()}"}]}""".toByteArray(),
+    )
+
+    /** Checks and downloads as the app [old] would, and returns what arrived, with the size that was announced. */
+    private suspend fun updateFrom(old: File): Pair<ByteArray, Long> {
+        val updater = Updater(ApplicationProvider.getApplicationContext<Context>(), "$home/latest", listOf(10), installedFile = old)
+        updater.check()
+        val release = (updater.state.value as UpdateState.Found).release
+        assertEquals(release, Release.read(release.write()))
+        updater.download(release)
+        return (updater.state.value as UpdateState.Ready).file.readBytes() to release.download.bytes
+    }
+
+    @Test fun onlyWhatChangedIsDownloaded() = runBlocking {
+        val old = appFile("old.apk", "one".repeat(500))
+        val new = appFile("new.apk", "two and more".repeat(700))
+        val patch = File(folder, "patch")
+        // The same script that the release workflow runs.
+        val made = try {
+            ProcessBuilder("python3", "../tools/make_patch.py", old.path, new.path, patch.path).inheritIO().start().waitFor()
+        } catch (_: IOException) { -1 }
+        assumeTrue("needs Python 3", made != -1)
+        assertEquals(0, made)
+        publishWithPatch(new, patch.readBytes(), updater.installed)
+        var wholes = 0
+        server.createContext("/whole") { wholes++; it.sendResponseHeaders(200, new.length()); it.responseBody.use { out -> out.write(new.readBytes()) } }
+        answer("/patch", 200, patch.readBytes())
+        val (file, size) = updateFrom(old)
+        assertArrayEquals(new.readBytes(), file)
+        assertTrue("$size", size < 2_000 && wholes == 0)
+
+        // A phone whose app file is another one gets the whole app.
+        assertArrayEquals(new.readBytes(), updateAgainFrom(appFile("else.apk", "three")))
+        assertEquals(1, wholes)
+    }
+
+    private suspend fun updateAgainFrom(old: File): ByteArray {
+        File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "update").deleteRecursively()
+        return updateFrom(old).first
+    }
+
+    @Test fun withoutThePatchTheWholeAppComes() = runBlocking {
+        val new = appFile("new.apk", "two")
+        publishWithPatch(new, ByteArray(100), updater.installed)
+        answer("/whole", 200, new.readBytes())
+        answer("/patch", 404, ByteArray(0))
+        assertArrayEquals(new.readBytes(), updateFrom(appFile("old.apk", "one")).first)
     }
 
     @Test fun aFinishedDownloadIsStillThereAfterARestart() = runBlocking {

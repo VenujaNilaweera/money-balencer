@@ -98,11 +98,15 @@ internal fun UpdatePanel(actions: MoneyActions) {
             Text("Version ${release.version} is here", style = MaterialTheme.typography.titleMedium)
             if (release.notes.isNotEmpty()) Text(release.notes, style = MaterialTheme.typography.bodyMedium)
             when (val now = state) {
-                is UpdateState.Found -> MainButton("Download, ${Formatter.formatShortFileSize(context, release.bytes)}", Modifier.fillMaxWidth()) { download(release) }
+                is UpdateState.Found -> MainButton("Download, ${Formatter.formatShortFileSize(context, release.download.bytes)}", Modifier.fillMaxWidth()) { download(release) }
                 is UpdateState.Failed -> MainButton("Try again", Modifier.fillMaxWidth()) { download(release) }
                 is UpdateState.Downloading -> {
                     Text(
-                        if (now.isWaiting) "${now.percent}%, waiting for the internet" else "${now.percent}% downloaded",
+                        when {
+                            now.isWaiting -> "${now.percent}%, waiting for the internet"
+                            now.percent == 100 -> "Getting it ready"
+                            else -> "${now.percent}% downloaded"
+                        },
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleSmall,
                     )
                     Meter(now.percent / 100f, moneyColors.good)
